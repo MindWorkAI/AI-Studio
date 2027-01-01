@@ -2,6 +2,7 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Databases.ProvenanceStore;
+using AIStudio.Tools.Mail;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.MailboxChanges;
@@ -10,19 +11,18 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 
 /// <summary>
-/// Describes and carries out the calls of Mark Mails and Move Mails.
+/// Describes and carries out the calls of Mark Mails, Move Mails, and Delete Mails.
 /// </summary>
 /// <remarks>
-/// Both find out in the same way which mails a call changes, once for the confirmation and once more for the run. In
+/// All of them find out in the same way which mails a call changes, once for the confirmation and once more for the run. In
 /// between, mails may arrive which meet the conditions as well. The run leaves them alone: it changes only mails which
 /// meet the conditions both times, so never more than the user agreed to, see ConfirmedMails.<br/><br/>
 /// A refusal may reach the log. So none of them names a folder, an address, or a subject, not even one the model wrote.
 /// </remarks>
 /// <param name="settingsManager">The settings.</param>
-/// <param name="retrievalService">Knows which mailboxes the provider of a chat may read. Only those can be changed.</param>
 /// <param name="changeService">Changes the mails.</param>
 /// <param name="logger">The log.</param>
-internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxRetrievalService retrievalService, MailboxChangeService changeService, ILogger logger)
+internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxChangeService changeService, ILogger logger)
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(MailChangeRunner).Namespace, nameof(MailChangeRunner));
 
@@ -38,10 +38,11 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
     /// Rounds may have passed since the mailboxes were offered. Meanwhile, the user may have lowered the confidence of a
     /// provider or removed a mailbox.
     /// </remarks>
+    /// <param name="retrievalService">Knows which mailboxes the provider of a chat may read. Only those can be changed.</param>
     /// <param name="providerConfidence">The confidence of the provider the call came from.</param>
     /// <returns>The mailboxes, at least one.</returns>
     /// <exception cref="ToolExecutionBlockedException">No mailbox can be changed.</exception>
-    public IReadOnlyList<DataSourceMailbox> GetChangeableMailboxes(ConfidenceLevel providerConfidence)
+    public static IReadOnlyList<DataSourceMailbox> GetChangeableMailboxes(MailboxRetrievalService retrievalService, ConfidenceLevel providerConfidence)
     {
         var mailboxes = retrievalService.GetReadableMailboxes(providerConfidence);
         return mailboxes.Count > 0 ? mailboxes : throw new ToolExecutionBlockedException(TB("No mailbox can be changed in this chat right now."));
@@ -59,7 +60,10 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
     {
         var prepared = await this.PrepareAsync(call, context.ChatThread.ChatId, null, token);
         var subjects = await this.ReadSubjectsAsync(prepared, call.MailIds is null ? MAX_EXAMPLES : MailChangeArguments.MAX_MAIL_IDS, token);
-        return new(MailChangeSentences.Describe(call, prepared, subjects, settingsManager.ConfigurationData.Tools.AllowApprovingToolsForWholeChat, context.TimeZone))
+
+        // Delete Mails asks for every call, whatever the user allowed for the chat:
+        var mayAllowForChat = settingsManager.ConfigurationData.Tools.AllowApprovingToolsForWholeChat && !call.IsDeletion;
+        return new(MailChangeSentences.Describe(call, prepared, subjects, mayAllowForChat, context.TimeZone))
         {
             Scope = new ConfirmedMails(prepared.Mailboxes.SelectMany(change => change.Request.MailIds).ToHashSet(StringComparer.Ordinal)),
         };
@@ -77,6 +81,10 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
     public async Task<ToolExecutionResult> RunAsync(MailChangeCall call, ToolExecutionContext context, TimeZoneInfo timeZone, CancellationToken stopToken)
     {
         var prepared = await this.PrepareAsync(call, context.ChatThread.ChatId, GetConfirmedMails(context), stopToken);
+
+        // Delete Mails asks for every call, so this happens only when somebody runs it around the loop:
+        if (call.IsDeletion && context.ConfirmedCall is null)
+            throw new ToolExecutionBlockedException(TB("Mails get deleted only after a confirmation, so nothing changed."));
         var outcomes = await this.ChangeAsync(prepared, context.ReportProgress, stopToken);
 
         var changeIds = outcomes.Values.Select(outcome => outcome.ChangeId).OfType<Guid>().ToList();
@@ -140,18 +148,21 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
             picks.Add(await this.PickAsync(mailbox, call, token));
 
         if (picks.All(pick => pick.FolderIsMissing))
-            throw new ArgumentException($"Argument '{(call.Conditions.Folder is null ? MailToolArguments.SPECIAL_FOLDER_ARGUMENT : MailToolArguments.FOLDER_ARGUMENT)}' names no folder in the index of AI Studio. {WhereToFindFolders()}");
+            throw new ArgumentException($"Argument '{(call.Conditions.Folder is null ? MailToolArguments.SPECIAL_FOLDER_ARGUMENT : MailToolArguments.FOLDER_ARGUMENT)}' names no folder in the index of AI Studio. {MailFolderArguments.WHERE_TO_FIND_FOLDERS}");
 
         // A folder belongs to one mailbox, so mails cannot move into it from another one:
-        if (call.TargetFolder is not null && picks.Count(pick => pick.MailIds.Count > 0) > 1)
-            throw new ArgumentException($"The mails given in '{MailChangeArguments.MAIL_IDS_ARGUMENT}' lie in several mailboxes, but one call moves mails within one mailbox only.");
+        if ((call.IsDeletion || call.TargetFolder is not null) && picks.Count(pick => pick.MailIds.Count > 0) > 1)
+            throw new ArgumentException($"The mails given in '{MailChangeArguments.MAIL_IDS_ARGUMENT}' lie in several mailboxes, but one call {(call.IsDeletion ? "deletes mails of" : "moves mails within")} one mailbox only.");
+
+        // Nobody has to ask the user about a call which fails for sure:
+        if (call.IsDeletion && picks.Any(pick => pick.MailIds.Count > 0 && MailDeletionFolder.IsChoiceMissing(pick.Mailbox, pick.Coverage.Folders)))
+            throw new ToolExecutionBlockedException(MailboxChangeTexts.DescribeFailure(MailboxChangeStatus.DELETION_FOLDER_NOT_CHOSEN)!);
 
         var changes = new List<PreparedMailboxChange>();
         var unconfirmedCount = 0;
         foreach (var pick in picks)
         {
-            var action = call.TargetFolder is null ? MailChangeAction.Mark(call.SetRead, call.SetFlagged) : MailChangeAction.MoveTo(pick.MailIds.Count is 0 ? call.TargetFolder : FindTargetFolder(pick, call.TargetFolder));
-            var request = new MailboxChangeRequest(chatId, pick.Mailbox.Id, action, pick.MailIds, pick.SourceFolderPaths);
+            var request = new MailboxChangeRequest(chatId, pick.Mailbox.Id, GetAction(call, pick), pick.MailIds, pick.SourceFolderPaths);
             var preview = await changeService.PreviewAsync(pick.Mailbox, request, token) ?? throw IndexNotReadable();
             var mailIds = confirmed is null ? preview.ChangeableMailIds : preview.ChangeableMailIds.Where(confirmed.MailIds.Contains).ToList();
             unconfirmedCount += preview.ChangeableMailIds.Count - mailIds.Count;
@@ -183,23 +194,30 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
     }
 
     /// <summary>
+    /// What becomes of the mails of one mailbox.
+    /// </summary>
+    /// <exception cref="ArgumentException">The mails are to move, but the mailbox has no such folder.</exception>
+    private static MailChangeAction GetAction(MailChangeCall call, PickedMails pick)
+    {
+        if (call.IsDeletion)
+            return MailChangeAction.Delete();
+
+        if (call.TargetFolder is null)
+            return MailChangeAction.Mark(call.SetRead, call.SetFlagged);
+
+        return MailChangeAction.MoveTo(pick.MailIds.Count is 0 ? call.TargetFolder : FindTargetFolder(pick, call.TargetFolder));
+    }
+
+    /// <summary>
     /// Finds the folder to move mails into by the path the model wrote, regardless of case unless that leaves several.
     /// </summary>
     /// <exception cref="ArgumentException">The mailbox has no such folder, or no mails can be sorted into it.</exception>
     private static string FindTargetFolder(PickedMails pick, string targetFolder)
     {
         var folders = ChangeableMailFolders.FromIndex(pick.Coverage.Folders, pick.Mailbox.RootFolder);
-        var paths = pick.Coverage.Folders.Select(folder => folder.Path).Where(folders.TakesMails).ToList();
-        if (paths.Contains(targetFolder, StringComparer.Ordinal))
-            return targetFolder;
-
-        var similarPaths = paths.Where(path => path.Equals(targetFolder, StringComparison.OrdinalIgnoreCase)).ToList();
-        return similarPaths.Count is 1
-            ? similarPaths[0]
-            : throw new ArgumentException($"Argument '{MoveMailsTool.TARGET_FOLDER_ARGUMENT}' names no folder of the mailbox which AI Studio can move mails into. {WhereToFindFolders()}");
+        return MailFolderArguments.FindFolder(pick.Coverage.Folders.Select(folder => folder.Path).Where(folders.TakesMails).ToList(), targetFolder)
+               ?? throw new ArgumentException($"Argument '{MoveMailsTool.TARGET_FOLDER_ARGUMENT}' names no folder of the mailbox which AI Studio can move mails into. {MailFolderArguments.WHERE_TO_FIND_FOLDERS}");
     }
-
-    private static string WhereToFindFolders() => $"{ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID} finds the folders of a mailbox by their names, and shows the full path to pass.";
 
     private async Task<IReadOnlyList<string>> ReadSubjectsAsync(PreparedMailChange prepared, int maxSubjects, CancellationToken token)
     {

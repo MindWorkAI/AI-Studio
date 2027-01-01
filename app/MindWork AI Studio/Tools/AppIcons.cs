@@ -338,6 +338,9 @@ public static class AppIcons
     /// <summary>Stands for the tools with which the AI creates files on the computer of the user.</summary>
     public const string CREATE_FILES = LucideIcons.FILE_PLUS;
 
+    /// <summary>Marks the tool which creates folders in a mailbox.</summary>
+    public const string CREATE_MAIL_FOLDER = LucideIcons.FOLDER_PLUS;
+
     /// <summary>Stands for the tool with which the AI creates a table, such as an Excel file.</summary>
     public const string CREATE_TABLE = LucideIcons.SHEET;
 
@@ -382,6 +385,9 @@ public static class AppIcons
 
     /// <summary>Deletes the current chat and starts a new one.</summary>
     public const string DELETE_CHAT_AND_START_NEW = LucideIcons.MESSAGE_SQUARE_X;
+
+    /// <summary>Marks the tool which deletes mails.</summary>
+    public const string DELETE_MAILS = LucideIcons.TRASH;
 
     /// <summary>Marks a free-text description or context, such as the description of a data source, a plugin, or the context of a word.</summary>
     public const string DESCRIPTION = LucideIcons.SCROLL_TEXT;
@@ -1069,6 +1075,9 @@ public static class AppIcons
 
     /// <summary>Renames an item, such as a chat, a workspace, or a project.</summary>
     public const string RENAME = LucideIcons.PENCIL_LINE;
+
+    /// <summary>Marks the tool which renames the folders of a mailbox.</summary>
+    public const string RENAME_MAIL_FOLDER = LucideIcons.FOLDER_PEN;
 
     /// <summary>Repairs an item, such as a data source by indexing it anew.</summary>
     public const string REPAIR = LucideIcons.WRENCH;

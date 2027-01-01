@@ -188,6 +188,10 @@ Rules which are easy to break:
   opened, never what it told while opening it: a mail which arrives in between would stay unseen until the next
   full pass. Only a run which got through everything, without a failed mail, leaves a baseline. A setting which
   decides which mails belong into the index goes into `MailboxBaselineScope`, so that changing it brings a full pass.
+- **Several mailboxes may share one account.** Each has an index and a root folder of its own, but the folders on the
+  server are the same. Ask `SettingsManager.GetMailAccount` what the other ones need. No index holds the mails of a
+  folder for deleted mails, whichever mailbox of the account it belongs to (`MailFolderSelection`): the AI would still
+  find what it deleted for another one.
 - **Only a run and a lease sign in to a mail server.** Every refused attempt brings an account closer to being locked,
   so besides the connection test of the dialog, one place alone signs in, `MailboxSignIn`, with a single attempt, and
   never after a refused one. Only `MailboxIndexer` uses it, for a run and for a lease, both behind the gate of the
@@ -200,8 +204,9 @@ Rules which are easy to break:
   connections in a row which lasted less than one interval, the watch gives up until a restart, a refresh by the user,
   or saved settings, so no network can make AI Studio sign in more often than without a watch.
 - **Whoever needs a mail server outside a run borrows the connection.** Showing a mail goes through
-  `DataSourceEmbeddingService.UseMailboxConnectionAsync`, changing mails through `ChangeMailboxAsync`. Both know the
-  password, the refused sign-ins, the allowed servers, and the pause of a backup, so nobody else has to. A lease
+  `DataSourceEmbeddingService.UseMailboxConnectionAsync`, changing mails through `ChangeMailboxAsync`, and what several
+  mailboxes of an account have in common, such as the name of a folder, through `ChangeAccountAsync`. All of them know
+  the password, the refused sign-ins, the allowed servers, and the pause of a backup, so nobody else has to. A lease
   holds the gate for at most a minute from the ready connection (`MailboxIndexer.LeaseLimit`), since a run which
   waits for it keeps every other data source waiting. Hand `MailboxLease.CommandToken` to every command and nothing
   else: a command which is cut off costs the connection, and the next one needs a sign-in. Whoever loses interest
@@ -216,7 +221,11 @@ Rules which are easy to break:
   token, before the next step. Such a lease counts as somebody who writes to the stores, so a backup waits for it,
   and it waits for a backup (`IndexingPauses.TryBeginWriting`). Ask `MailboxChangeLease.ShouldEnd` before each step,
   and carry on with another lease when it says so. A command which fails or takes too long leaves open whether the
-  server carried it out: never repeat it, but look how the folders stand.
+  server carried it out: never repeat it, but look how the folders stand. The same holds for a folder which gets
+  another name: a run would take it for a new one, and its old name for a removed folder. `ChangeAccountAsync`
+  therefore keeps the runs of the other mailboxes of the account waiting too, so let their indexes follow as well
+  (`MailAccount.OtherMailboxIds`). It works for one account at a time, so that two of them never wait for each other;
+  never begin another lease inside one.
 - **The comparison decides whether a mailbox changed, never the announcement.** Servers announce late, forget to, or
   announce what is none, and they announce only the changes of the one open folder. So the watch closes the folder
   after every wait and compares how the folders stand with `MailboxBaseline`: all of them when the server tells

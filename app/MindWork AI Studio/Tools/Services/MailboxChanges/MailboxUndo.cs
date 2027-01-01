@@ -69,7 +69,7 @@ internal sealed class MailboxUndo(ProvenanceStoreClient journal, MailboxChange c
 
             var nextMailIds = nextBatches.SelectMany(batch => batch.Mails).Select(mail => mail.MailId).Distinct(StringComparer.Ordinal).ToList();
             var places = await workplace.Index.GetMailPlacesAsync(workplace.MailboxId, nextMailIds, CancellationToken.None);
-            var plan = MailUndoPlan.Create(nextBatches, places, workplace.Folders);
+            var plan = MailUndoPlan.Create(nextBatches, places, workplace.Folders, workplace.DeletionFolder);
             foreach (var undo in plan.Settled)
                 this.Settle(new(undo.BatchId, undo.Mail.Uid), undo.Mail.MailId, undo.Result);
 

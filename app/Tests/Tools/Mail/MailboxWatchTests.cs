@@ -537,7 +537,7 @@ public sealed class MailboxWatchTests
                     folders.Add(folder.FullName, new(state, (int)state.MessageCount));
 
             server.ForgetCommands();
-            var baseline = new MailboxBaseline(MailboxBaselineScope.Of(MAILBOX, "SIGNATURE"), lastFullPassUtc ?? nowUtc, folders);
+            var baseline = new MailboxBaseline(MailboxBaselineScope.Of(MAILBOX, MailAccount.Of(MAILBOX, []), "SIGNATURE"), lastFullPassUtc ?? nowUtc, folders);
             await this.Watches.KeepAsync(connector, new WatchedMailbox(MAILBOX, "INBOX", hasBaseline ? baseline : null, comparedUtc ?? nowUtc, hasMoreToDo));
             return server;
         }

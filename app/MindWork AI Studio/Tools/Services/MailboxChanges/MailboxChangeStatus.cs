@@ -61,7 +61,57 @@ public enum MailboxChangeStatus
     TARGET_NOT_AVAILABLE,
 
     /// <summary>
+    /// The user has to choose the folder for deleted mails first, cf. MailDeletionFolder.NeedsChoice. Nothing was deleted.
+    /// </summary>
+    DELETION_FOLDER_NOT_CHOSEN,
+
+    /// <summary>
+    /// The folder for deleted mails is gone. Unless it went while mails moved there, nothing was deleted.
+    /// </summary>
+    DELETION_FOLDER_MISSING,
+
+    /// <summary>
+    /// The chosen folder cannot take the deleted mails, cf. MailDeletionFolder.IsSuitable. Nothing was deleted.
+    /// </summary>
+    DELETION_FOLDER_UNSUITABLE,
+
+    /// <summary>
     /// The server answered a command with an error, e.g., since the mailbox is full.
     /// </summary>
     SERVER_REFUSED,
+
+    /// <summary>
+    /// A folder cannot get this name: it is empty, too long, or contains a character the server reserves. Nothing changed.
+    /// </summary>
+    FOLDER_NAME_INVALID,
+
+    /// <summary>
+    /// Another folder in the same place has this name already, perhaps written in another case. Nothing changed.
+    /// </summary>
+    FOLDER_NAME_TAKEN,
+
+    /// <summary>
+    /// The settings of a mailbox rely on a folder with this name, which would thus get a meaning of its own. Nothing changed.
+    /// </summary>
+    FOLDER_NAME_RESERVED,
+
+    /// <summary>
+    /// The folder is gone, or it is none in which AI Studio may change anything. Nothing changed.
+    /// </summary>
+    FOLDER_NOT_AVAILABLE,
+
+    /// <summary>
+    /// The server or the settings of a mailbox rely on the name of the folder, or of one inside it. Nothing changed.
+    /// </summary>
+    FOLDER_KEEPS_NAME,
+
+    /// <summary>
+    /// The server did not create or rename the folder. Nothing changed.
+    /// </summary>
+    FOLDER_REFUSED,
+
+    /// <summary>
+    /// The connection broke, and nobody knows whether the server created or renamed the folder.
+    /// </summary>
+    FOLDER_UNCERTAIN,
 }

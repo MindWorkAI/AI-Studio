@@ -9,7 +9,8 @@ namespace AIStudio.Tools.Services.MailboxChanges;
 /// <remarks>
 /// They lie at or below the root folder of the mailbox, and the index knows them. The folders for sent
 /// mails and for drafts may be in the index although they lie outside the root folder, cf.
-/// MailFolderSelection. Then AI Studio reads them, but changes nothing there.
+/// MailFolderSelection. Then AI Studio reads them, but changes nothing there. The folder for the mails
+/// which the AI deleted is never among them: no index knows it, and only a deletion puts mails there.
 /// </remarks>
 internal sealed class ChangeableMailFolders
 {
@@ -28,9 +29,10 @@ internal sealed class ChangeableMailFolders
     /// <param name="serverFolders">The folders of the server.</param>
     /// <param name="storedFolders">The folders of the index.</param>
     /// <param name="rootFolder">The full name of the root folder, or empty for the whole mailbox.</param>
-    public static ChangeableMailFolders FromServer(IReadOnlyList<MailServerFolder> serverFolders, IReadOnlyList<MailFolderRecord> storedFolders, string rootFolder)
+    /// <param name="deletionFolders">The folders chosen for deleted mails, cf. MailAccount.DeletionFolders.</param>
+    public static ChangeableMailFolders FromServer(IReadOnlyList<MailServerFolder> serverFolders, IReadOnlyList<MailFolderRecord> storedFolders, string rootFolder, IReadOnlyCollection<string> deletionFolders)
     {
-        var paths = MailFolderSelection.Select(serverFolders, rootFolder, false).Folders.Select(folder => folder.FullName).ToHashSet(StringComparer.Ordinal);
+        var paths = MailFolderSelection.Select(serverFolders, rootFolder, false, deletionFolders).Folders.Select(folder => folder.FullName).ToHashSet(StringComparer.Ordinal);
         return new(storedFolders.Where(folder => paths.Contains(folder.Path)), serverFolders.Select(folder => folder.FullName));
     }
 

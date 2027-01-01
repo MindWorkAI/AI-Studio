@@ -380,15 +380,22 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         var definition = new MailboxChangeToolCollection().GetDefinition();
         var markMails = new MarkMailsTool(null!, null!, null!, NullLogger<MarkMailsTool>.Instance);
         var moveMails = new MoveMailsTool(null!, null!, null!, NullLogger<MoveMailsTool>.Instance);
+        var deleteMails = new DeleteMailsTool(null!, null!, null!, NullLogger<DeleteMailsTool>.Instance);
+        var createMailFolder = new CreateMailFolderTool(null!, null!, null!, null!, NullLogger<CreateMailFolderTool>.Instance);
+        var renameMailFolder = new RenameMailFolderTool(null!, null!, null!, null!, NullLogger<RenameMailFolderTool>.Instance);
+        var tools = new IToolImplementation[] { markMails, moveMails, deleteMails, createMailFolder, renameMailFolder };
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID), "Letting an AI read mails does not mean letting it change them.");
-            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.MARK_MAILS_TOOL_ID, ToolSelectionRules.MOVE_MAILS_TOOL_ID }));
+            Assert.That(definition.ToolIds, Is.EqualTo(tools.Select(tool => tool.GetDefinition().Id)));
             Assert.That(ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG[definition.Id], Is.EqualTo(ToolSelectionRules.MAILBOXES_COLLECTION_ID), "Whoever may not read the mails must not change them either.");
-            foreach (var tool in new IToolImplementation[] { markMails, moveMails })
+            Assert.That(new[] { markMails.ApprovalRequirement, moveMails.ApprovalRequirement }, Has.All.EqualTo(ToolApprovalRequirement.ALWAYS), "No setting alone lets an AI change mails, but the user can undo every change.");
+            Assert.That(deleteMails.ApprovalRequirement, Is.EqualTo(ToolApprovalRequirement.EVERY_CALL), "Nobody misses a mail which is gone, so an allowance for the chat does not cover deleting mails.");
+            Assert.That(createMailFolder.ApprovalRequirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS), "An additional folder harms nobody.");
+            Assert.That(renameMailFolder.ApprovalRequirement, Is.EqualTo(ToolApprovalRequirement.EVERY_CALL), "There is no undo, and rules of the mail server may rely on the old name.");
+            foreach (var tool in tools)
             {
-                Assert.That(tool.ApprovalRequirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS), "No setting alone lets an AI change mails, but the user can undo every change.");
                 Assert.That(tool.OutboundData, Is.EqualTo(ToolOutboundData.CONFIGURED_SERVICE));
                 Assert.That(tool.GetDefinition().VisibleIn.AllowedComponents, Is.EqualTo(new[] { AIStudio.Tools.Components.CHAT }), "Only a chat lets the user undo a change.");
             }
@@ -523,5 +530,8 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         new TestTool(Definition(ToolSelectionRules.COUNT_MAILS_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.MARK_MAILS_TOOL_ID)),
-        new TestTool(Definition(ToolSelectionRules.MOVE_MAILS_TOOL_ID)));
+        new TestTool(Definition(ToolSelectionRules.MOVE_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.DELETE_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.CREATE_MAIL_FOLDER_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.RENAME_MAIL_FOLDER_TOOL_ID)));
 }

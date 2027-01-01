@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -11,9 +12,9 @@ namespace AIStudio.Tests.Tools.Mail;
 /// It answers what a sync asks: which folders there are, how they stand, which mails belong into the
 /// index, and their contents. The search leaves out a mail only when the test says when it arrived. The
 /// mailbox outlasts the servers, since each sync connects anew.<br/><br/>
-/// It also carries out changes: flags, and moving mails with the commands its capabilities allow. It
-/// knows neither CLOSE nor EXPUNGE without UIDs, since both remove mails nobody named, and AI Studio
-/// must never send them.
+/// It also carries out changes: flags, moving mails with the commands its capabilities allow, and
+/// creating and renaming folders. It knows neither CLOSE nor EXPUNGE without UIDs, since both remove mails
+/// nobody named, nor DELETE, which removes a folder together with its mails. AI Studio must never send them.
 /// </remarks>
 /// <param name="capabilities">What its server offers, separated by spaces. LIST-STATUS and CONDSTORE decide what it tells about the folders, MOVE and UIDPLUS how it moves mails.</param>
 internal sealed partial class ScriptedMailbox(string capabilities)
@@ -29,6 +30,10 @@ internal sealed partial class ScriptedMailbox(string capabilities)
 
     private readonly bool knowsUidPlus = capabilities.Split(' ').Contains("UIDPLUS");
 
+    private readonly ConcurrentDictionary<string, bool> subscribedFolders = new(StringComparer.Ordinal);
+
+    private long nextUidValidity = 100;
+
     /// <summary>
     /// Whether the server tells the new UIDs of moved mails (COPYUID). It need not for every folder.
     /// </summary>
@@ -40,7 +45,29 @@ internal sealed partial class ScriptedMailbox(string capabilities)
     public bool RefusesConnections { get; set; }
 
     /// <summary>
-    /// What happens before the server carries out a command which changes mails. An IOException stands for a connection which breaks before the command arrives.
+    /// Whether the server lets nobody subscribe to a folder.
+    /// </summary>
+    public bool RefusesSubscriptions { get; set; }
+
+    /// <summary>
+    /// Whether the server lets nobody create a folder, nor rename one.
+    /// </summary>
+    public bool RefusesNewFolders { get; set; }
+
+    /// <summary>
+    /// Whether the UIDs of a folder are void once it got another name. A server may do so, although most do not.
+    /// </summary>
+    public bool RenamingVoidsUids { get; set; }
+
+    public IReadOnlyList<ScriptedMailFolder> Folders => this.folders;
+
+    /// <summary>
+    /// The names of the folders somebody subscribed to. A server keeps them apart from the folders, so a name may outlast its folder.
+    /// </summary>
+    public IEnumerable<string> SubscribedFolders => this.subscribedFolders.Keys;
+
+    /// <summary>
+    /// What happens before the server carries out a command which changes mails or folders. An IOException stands for a connection which breaks before the command arrives.
     /// </summary>
     public Action<string>? BeforeChange { get; set; }
 
@@ -52,7 +79,7 @@ internal sealed partial class ScriptedMailbox(string capabilities)
     /// <summary>
     /// Adds a folder.
     /// </summary>
-    /// <param name="name">The name of the folder, in ASCII and without spaces.</param>
+    /// <param name="name">The name of the folder as the server writes it, i.e., beyond ASCII in the encoding of IMAP.</param>
     /// <param name="attributes">What the server says about the folder.</param>
     /// <returns>The folder, to put mails into.</returns>
     public ScriptedMailFolder AddFolder(string name, string attributes = @"\HasNoChildren")
@@ -69,6 +96,28 @@ internal sealed partial class ScriptedMailbox(string capabilities)
     public void DeleteFolder(ScriptedMailFolder folder) => this.folders = this.folders.Where(otherFolder => otherFolder != folder).ToList();
 
     /// <summary>
+    /// Gives a folder another name, and its subfolders along with it. The subscriptions keep the old names, as on most servers.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="newName">Its new name as the server writes it, with the path.</param>
+    public void RenameFolder(ScriptedMailFolder folder, string newName)
+    {
+        var oldName = folder.Name;
+        foreach (var renamedFolder in this.folders.Where(otherFolder => otherFolder == folder || otherFolder.Name.StartsWith($"{oldName}/", StringComparison.Ordinal)))
+        {
+            renamedFolder.Name = newName + renamedFolder.Name[oldName.Length..];
+            if (this.RenamingVoidsUids)
+                renamedFolder.UidValidity = this.nextUidValidity++;
+        }
+    }
+
+    /// <summary>
+    /// Lets the user subscribe to a folder in another mail program.
+    /// </summary>
+    /// <param name="name">The name of the folder as the server writes it.</param>
+    public void Subscribe(string name) => this.subscribedFolders[name] = true;
+
+    /// <summary>
     /// Makes the server for one connection to the mailbox.
     /// </summary>
     /// <param name="folderToWaitFor">The folder before whose first opening something happens, or null.</param>
@@ -80,7 +129,7 @@ internal sealed partial class ScriptedMailbox(string capabilities)
         ScriptedMailFolder? openFolder = null;
 
         // A client which does not know a folder yet asks for it by its name:
-        server.Answer("LIST \"\" ", command => this.folders.Where(folder => folder.Name == command.Split(' ')[2].Trim('"')).Select(List).ToList());
+        server.Answer("LIST \"\" ", command => this.folders.Where(folder => folder.Name == GetArguments(command)[2]).Select(List).ToList());
         server.Answer("LIST \"\" \"*\"", command => this.folders
             .SelectMany(folder => command.Contains("STATUS (", StringComparison.Ordinal) ? [List(folder), folder.Status(this.tracksChanges)] : new[] { List(folder) })
             .ToList());
@@ -110,11 +159,12 @@ internal sealed partial class ScriptedMailbox(string capabilities)
         server.Answer("UID SEARCH ", command => [$"* SEARCH {string.Join(' ', openFolder!.Mails.Where(mail => IsFound(mail, command)).Select(mail => mail.Uid))}"]);
         server.Answer("UID FETCH ", command => openFolder!.Mails
             .Select((mail, index) => (Mail: mail, Number: index + 1))
-            .Where(entry => IsAskedFor(entry.Mail.Uid, command.Split(' ')[2]))
+            .Where(entry => IsAskedFor(entry.Mail.Uid, GetArguments(command)[2]))
             .Select(entry => $"* {entry.Number} FETCH ({string.Join(' ', Fetch(entry.Mail, command))})")
             .ToList());
 
         this.AnswerChanges(server, () => openFolder!);
+        this.AnswerFolderChanges(server);
         return server;
     }
 
@@ -147,7 +197,7 @@ internal sealed partial class ScriptedMailbox(string capabilities)
         void AnswerChange(string commandStart, Func<ScriptedMailFolder, IReadOnlyCollection<long>, string[], IReadOnlyList<string>> change) => server.Answer(commandStart, command =>
         {
             this.BeforeChange?.Invoke(command);
-            var words = command.Split(' ');
+            var words = GetArguments(command);
             var folder = getOpenFolder();
             var lines = change(folder, folder.Mails.Select(mail => mail.Uid).Where(uid => IsAskedFor(uid, words[2])).ToList(), words);
             this.AfterChange?.Invoke(command);
@@ -155,15 +205,79 @@ internal sealed partial class ScriptedMailbox(string capabilities)
         });
     }
 
-    private ScriptedMailFolder? FindTarget(string[] words) => this.folders.SingleOrDefault(folder => folder.Name == words[3].Trim('"'));
+    /// <summary>
+    /// Lets the server carry out the commands which change folders.
+    /// </summary>
+    private void AnswerFolderChanges(ScriptedImapServer server)
+    {
+        server.Answer("CREATE ", command =>
+        {
+            this.BeforeChange?.Invoke(command);
+            if (this.RefusesNewFolders)
+                return ["NO [NOPERM] Not allowed"];
+
+            if (this.Find(command) is not null)
+                return ["NO [ALREADYEXISTS] The folder exists"];
+
+            this.AddFolder(GetArguments(command)[1]).UidValidity = this.nextUidValidity++;
+            this.AfterChange?.Invoke(command);
+            return [];
+        });
+
+        server.Answer("RENAME ", command =>
+        {
+            this.BeforeChange?.Invoke(command);
+            if (this.RefusesNewFolders)
+                return ["NO [NOPERM] Not allowed"];
+
+            if (this.Find(command) is not { } folder)
+                return [NO_SUCH_FOLDER];
+
+            var newName = GetArguments(command)[2];
+            if (this.folders.Any(otherFolder => otherFolder.Name == newName))
+                return ["NO [ALREADYEXISTS] The folder exists"];
+
+            this.RenameFolder(folder, newName);
+            this.AfterChange?.Invoke(command);
+            return [];
+        });
+
+        server.Answer("SUBSCRIBE ", command =>
+        {
+            if (this.RefusesSubscriptions)
+                return ["NO Not allowed"];
+
+            this.Subscribe(GetArguments(command)[1]);
+            return [];
+        });
+
+        server.Answer("UNSUBSCRIBE ", command =>
+        {
+            this.subscribedFolders.TryRemove(GetArguments(command)[1], out _);
+            return [];
+        });
+
+        // Both list a name somebody subscribed to even when its folder is gone:
+        server.Answer("LSUB ", _ => this.SubscribedFolders.Select(name => $"""* LSUB () "/" "{name}" """).ToList());
+        server.Answer("LIST (SUBSCRIBED) ", _ => this.SubscribedFolders
+            .Select(name => $"""* LIST (\Subscribed {this.folders.FirstOrDefault(folder => folder.Name == name)?.Attributes ?? @"\NonExistent"}) "/" "{name}" """)
+            .ToList());
+    }
+
+    private ScriptedMailFolder? FindTarget(string[] words) => this.folders.SingleOrDefault(folder => folder.Name == words[3]);
 
     private string DescribeCopies(IReadOnlyDictionary<long, long> newUids, ScriptedMailFolder target) => this.TellsNewUids && this.knowsUidPlus && newUids.Count > 0
         ? $"[COPYUID {target.UidValidity} {string.Join(',', newUids.Keys)} {string.Join(',', newUids.Values)}] "
         : string.Empty;
 
-    private static string List(ScriptedMailFolder folder) => $"""* LIST ({folder.Attributes}) "/" {folder.Name}""";
+    private static string List(ScriptedMailFolder folder) => $"""* LIST ({folder.Attributes}) "/" "{folder.Name}" """;
 
-    private ScriptedMailFolder? Find(string command) => this.folders.SingleOrDefault(folder => folder.Name == command.Split(' ')[1].Trim('"'));
+    private ScriptedMailFolder? Find(string command) => this.folders.SingleOrDefault(folder => folder.Name == GetArguments(command)[1]);
+
+    /// <summary>
+    /// Splits a command into its words. One in quotation marks may contain spaces, and comes without the marks.
+    /// </summary>
+    private static string[] GetArguments(string command) => Argument().Matches(command).Select(match => match.Value.Trim('"')).ToArray();
 
     private static bool IsAskedFor(long uid, string uidSet) => uidSet.Split(',')
         .Select(range => range.Split(':').Select(bound => long.Parse(bound, CultureInfo.InvariantCulture)).ToList())
@@ -210,6 +324,11 @@ internal sealed partial class ScriptedMailbox(string capabilities)
 
     [GeneratedRegex(@"BODY\.PEEK\[(?<section>[^\]]*)\](?:<(?<offset>\d+)\.(?<length>\d+)>)?")]
     private static partial Regex SectionRequest();
+
+    [GeneratedRegex("""
+        "[^"]*"|[^\s"]+
+        """)]
+    private static partial Regex Argument();
 
     [GeneratedRegex(@"SINCE (?<day>\S+)")]
     private static partial Regex SearchedDay();

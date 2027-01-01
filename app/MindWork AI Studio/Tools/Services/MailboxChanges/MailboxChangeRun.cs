@@ -47,9 +47,22 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
     private readonly HashSet<string> leftMailIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> elsewhereMailIds = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The deleted mails which may still lie in another folder. Nobody has looked yet, or not every folder had its turn.
+    /// </summary>
+    private readonly HashSet<string> uncheckedMailIds = new(StringComparer.Ordinal);
+
     private UnsettledMailChange? unsettledChange;
 
-    public MailboxChange Change => change;
+    /// <summary>
+    /// The change. When it deletes mails, it learns on the way which folder they go into, and before it is noted.
+    /// </summary>
+    public MailboxChange Change { get; protected set; } = change;
+
+    /// <summary>
+    /// The other mailboxes of the same account.
+    /// </summary>
+    public IReadOnlyList<string> OtherMailboxIds { get; private set; } = [];
 
     /// <summary>
     /// Whether it was the turn of every mail.
@@ -69,7 +82,7 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
     /// <summary>
     /// Whether the server turned out not to stand as the index says.
     /// </summary>
-    public bool NeedsSync { get; private set; }
+    public bool NeedsSync { get => field || this.uncheckedMailIds.Count > 0; private set; }
 
     /// <summary>
     /// Whether the change had the connection since this was reset. Otherwise, a failure means that no connection came about.
@@ -82,7 +95,7 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
     public int LeftIndexCount => this.leftMailIds.Count;
 
     /// <summary>
-    /// How many of the moved mails lie in another folder as well.
+    /// How many of the moved or deleted mails lie in another folder as well.
     /// </summary>
     public int ElsewhereCount => this.elsewhereMailIds.Count;
 
@@ -108,6 +121,10 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
         // The wait is over, but the first batch may take its time:
         tally.Report(isWaiting: false);
         var workplace = await MailChangeWorkplace.EnterAsync(lease);
+        this.OtherMailboxIds = lease.Account.OtherMailboxIds;
+        if (this.Change.Action is { IsDeletion: true, TargetFolderPath: { } deletionFolderPath })
+            await workplace.UseDeletionFolderAsync(deletionFolderPath);
+
         if (this.unsettledChange is { } unsettled)
         {
             await this.SettleLaterAsync(unsettled, workplace, true);
@@ -115,6 +132,7 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
         }
 
         await this.ChangeUntilEndAsync(workplace);
+        await this.LookForDeletedMailsAsync(workplace);
         await UpdateFolderCountsAsync(workplace);
         return true;
     }
@@ -143,7 +161,7 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
     protected async Task SettleLaterAsync(UnsettledMailChange unsettled, MailChangeWorkplace workplace, bool finishesMove)
     {
         var batch = unsettled.Batch;
-        if (workplace.Folders.Find(batch.FolderPath) is null || (await workplace.OpenForChangesAsync(batch.FolderPath)).State.UidValidity != batch.UidValidity)
+        if (workplace.FindFolder(batch.FolderPath) is null || (await workplace.OpenForChangesAsync(batch.FolderPath)).State.UidValidity != batch.UidValidity)
         {
             // The UIDs mean nothing any more, so nobody can tell what became of these mails:
             this.NeedsSync = true;
@@ -181,8 +199,8 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
 
     private async Task CarryOutAsync(MailChangeStep step, MailChangeWorkplace workplace)
     {
-        var targetFolder = step.Action.TargetFolderPath is { } targetFolderPath ? workplace.Folders.Find(targetFolderPath) : null;
-        if (workplace.Folders.Find(step.FolderPath) is null || (step.Action.TargetFolderPath is not null && targetFolder is null))
+        var targetFolder = step.Action.TargetFolderPath is { } targetFolderPath ? workplace.FindFolder(targetFolderPath) : null;
+        if (workplace.FindFolder(step.FolderPath) is null || (step.Action.TargetFolderPath is not null && targetFolder is null))
         {
             this.RecordAll(step, step.Items, MailChangeResult.FOLDER_MISSING);
             return;
@@ -245,7 +263,16 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
         var missingItems = items.Where(item => !flagsBefore.ContainsKey(item.Uid)).ToList();
         if (missingItems.Count > 0)
         {
-            this.NeedsSync = true;
+            //
+            // At Gmail, a mail vanishes from all folders once it goes into the trash. So it is no surprise
+            // when a mail which was deleted from another folder just now is gone from this one, too:
+            //
+            if (missingItems.Any(item => !this.uncheckedMailIds.Contains(item.MailId)))
+                this.NeedsSync = true;
+
+            if (step.Action.IsDeletion)
+                await workplace.ForgetPlacesAsync(step.FolderPath, step.UidValidity, missingItems.Select(item => item.Uid).ToList());
+
             this.RecordAll(step, missingItems, MailChangeResult.NOT_FOUND);
         }
 
@@ -302,16 +329,16 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
     {
         try
         {
-            this.IsNoted = this.IsNoted || await journal.BeginMailboxChangeAsync(change, CancellationToken.None);
+            this.IsNoted = this.IsNoted || await journal.BeginMailboxChangeAsync(this.Change, CancellationToken.None);
             if (this.IsNoted)
             {
-                await journal.BeginMailChangeBatchAsync(change.Id, batch, CancellationToken.None);
+                await journal.BeginMailChangeBatchAsync(this.Change.Id, batch, CancellationToken.None);
                 return true;
             }
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "A change in mailbox '{MailboxId}' could not be noted, so it ends.", change.MailboxId);
+            logger.LogError(exception, "A change in mailbox '{MailboxId}' could not be noted, so it ends.", this.Change.MailboxId);
         }
 
         this.Refusal = MailboxChangeStatus.NOT_UNDOABLE;
@@ -373,6 +400,10 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
             if (state is MailChangeState.CHANGED && item.LiesElsewhere)
                 this.elsewhereMailIds.Add(item.MailId);
 
+            // A batch of an undone change, which is settled only now, deletes nothing anew, cf. MailboxUndo:
+            if (state is MailChangeState.CHANGED && batch.Action.IsDeletion)
+                this.uncheckedMailIds.Add(item.MailId);
+
             if (copiedOnlyUids.Contains(item.Uid))
                 this.Record(step, item, MailChangeResult.COPIED_ONLY);
             else if (state is not MailChangeState.NOT_CHANGED)
@@ -398,7 +429,7 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
     {
         var batch = unsettled.Batch;
         var newUids = knownUids.ToDictionary();
-        if (batch.Action.TargetFolderPath is not { } targetFolderPath || workplace.Folders.Find(targetFolderPath) is null)
+        if (batch.Action.TargetFolderPath is not { } targetFolderPath || workplace.FindFolder(targetFolderPath) is null)
             return newUids;
 
         var state = await workplace.OpenForReadingAsync(targetFolderPath);
@@ -471,6 +502,9 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
     {
         var batch = unsettled.Batch;
         var targetFolder = batch.Action.TargetFolderPath is { } targetFolderPath ? workplace.Folders.Find(targetFolderPath) : null;
+
+        // No index knows the folder for deleted mails. As far as it is concerned, mails in there lie nowhere:
+        var goesOutOfSight = targetFolder is null && batch.Action.MovesMails;
         var folder = targetFolder ?? workplace.Folders.Find(batch.FolderPath);
         if (folder is null)
             return;
@@ -488,7 +522,7 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
             var outcome = outcomes[item.Uid];
             var flags = knownFlags.GetValueOrDefault(item.Uid);
             var staysInFolder = flagsAfter.ContainsKey(item.Uid);
-            if (outcome.State is not MailChangeState.CHANGED)
+            if (goesOutOfSight || outcome.State is not MailChangeState.CHANGED)
             {
                 if (!staysInFolder)
                     gonePlaces.Add(item.Uid);
@@ -518,8 +552,43 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
         if (newUids.Count > 0 && targetFolder is not null)
             await workplace.Index.MoveMailLocationsAsync(workplace.MailboxId, batch.FolderPath, targetFolder.Path, newUids, CancellationToken.None);
 
-        if (gonePlaces.Count > 0)
+        // The user does not want to see a deleted mail anymore, so no other mailbox of the account shall find it either:
+        if (goesOutOfSight)
+            await workplace.ForgetPlacesAsync(batch.FolderPath, batch.UidValidity, gonePlaces);
+        else if (gonePlaces.Count > 0)
             await workplace.Index.RemoveMailLocationsAsync(workplace.MailboxId, batch.FolderPath, gonePlaces, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Finds out which of the deleted mails still lie in another folder, where the AI would find them.
+    /// </summary>
+    /// <remarks>
+    /// Only the server knows. At Gmail, a mail vanishes from all folders once it goes into the trash, and
+    /// elsewhere, each folder has a copy of its own. So the index forgets the places which are gone, and the
+    /// result tells of the others: the user wanted the mail deleted from certain folders only, AI Studio may
+    /// not change anything there, or the server refused to take the mail out.
+    /// </remarks>
+    private async Task LookForDeletedMailsAsync(MailChangeWorkplace workplace)
+    {
+        if (this.uncheckedMailIds.Count is 0)
+            return;
+
+        var mailIds = this.uncheckedMailIds.ToList();
+        var places = await workplace.Index.GetMailPlacesAsync(workplace.MailboxId, mailIds, CancellationToken.None);
+        var remainingMailIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var folder in places.SelectMany(mail => mail.Locations).Where(location => location.FolderPath != workplace.DeletionFolder?.Path).ToLookup(location => location.FolderPath, location => location.Uid, StringComparer.Ordinal))
+        {
+            if (await workplace.FindRemainingMailsAsync(folder.Key, folder.ToList()) is { } remainingUids)
+                remainingMailIds.UnionWith(places.Where(mail => mail.Locations.Any(location => location.FolderPath == folder.Key && remainingUids.Contains(location.Uid))).Select(mail => mail.MailId));
+            else
+                this.NeedsSync = true;
+        }
+
+        this.elsewhereMailIds.ExceptWith(mailIds);
+        this.elsewhereMailIds.UnionWith(remainingMailIds);
+
+        // The other folders of these mails have their turn with the next lease, if there is one:
+        this.uncheckedMailIds.RemoveWhere(tally.IsFinished);
     }
 
     /// <summary>
@@ -561,7 +630,7 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
         tally.Report(false);
     }
 
-    private static bool CanCarryOut(MailChangeAction action, MailFolderForChanges folder) => action.TargetFolderPath is null
-        ? (action.SetSeen is null || folder.KeepsSeenFlag) && (action.SetFlagged is null || folder.KeepsFlaggedFlag)
-        : folder.CanMoveMails;
+    private static bool CanCarryOut(MailChangeAction action, MailFolderForChanges folder) => action.MovesMails
+        ? folder.CanMoveMails
+        : (action.SetSeen is null || folder.KeepsSeenFlag) && (action.SetFlagged is null || folder.KeepsFlaggedFlag);
 }

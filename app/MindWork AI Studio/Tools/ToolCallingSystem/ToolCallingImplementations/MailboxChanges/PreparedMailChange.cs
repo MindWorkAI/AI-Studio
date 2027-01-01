@@ -1,7 +1,7 @@
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 
 /// <summary>
-/// Which mails a call of Mark Mails or Move Mails changes, as the index knows them.
+/// Which mails a call of Mark Mails, Move Mails, or Delete Mails changes, as the index knows them.
 /// </summary>
 /// <param name="Mailboxes">The mailboxes the call looked into, also those where nothing changes.</param>
 /// <param name="UnknownMailIds">The mails the model named, but which lie in none of these mailboxes.</param>

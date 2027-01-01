@@ -4,7 +4,7 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 
 /// <summary>
-/// What the model asked Mark Mails or Move Mails to do, before anybody looked into the index.
+/// What the model asked Mark Mails, Move Mails, or Delete Mails to do, before anybody looked into the index.
 /// </summary>
 /// <param name="Mailboxes">The mailboxes to look for the mails in.</param>
 /// <param name="MailIds">Exactly the mails which are supposed to change, or null when the conditions pick them.</param>
@@ -22,7 +22,12 @@ internal sealed record MailChangeCall(IReadOnlyList<DataSourceMailbox> Mailboxes
     public bool? SetFlagged { get; init; }
 
     /// <summary>
-    /// The full path of the folder to move the mails into, as the model wrote it, or null to mark them.
+    /// The full path of the folder to move the mails into, as the model wrote it, or null to mark or delete them.
     /// </summary>
     public string? TargetFolder { get; init; }
+
+    /// <summary>
+    /// Whether the mails go into the folder for deleted mails.
+    /// </summary>
+    public bool IsDeletion { get; init; }
 }

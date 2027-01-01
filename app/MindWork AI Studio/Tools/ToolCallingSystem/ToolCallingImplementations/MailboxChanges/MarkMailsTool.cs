@@ -32,7 +32,7 @@ public sealed class MarkMailsTool(SettingsManager settingsManager, MailboxRetrie
     /// </summary>
     private const string DESCRIPTION = "Mark mails in the mailboxes of the user as read or unread, or flag them or remove their flag. Changes either the mails named in mail_ids, or every mail which meets the conditions, which are the same as those of search_mails. The user confirms the call and can undo it.";
 
-    private readonly MailChangeRunner runner = new(settingsManager, retrievalService, changeService, logger);
+    private readonly MailChangeRunner runner = new(settingsManager, changeService, logger);
 
     public string ImplementationKey => ToolSelectionRules.MARK_MAILS_TOOL_ID;
 
@@ -107,10 +107,10 @@ public sealed class MarkMailsTool(SettingsManager settingsManager, MailboxRetrie
         Task.FromResult(MailToolConfiguration.GetState(settingsManager));
 
     public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
-        await this.runner.DescribeAsync(ReadRequest(arguments, this.runner.GetChangeableMailboxes(context.ProviderConfidence), context.TimeZone), context, token);
+        await this.runner.DescribeAsync(ReadRequest(arguments, MailChangeRunner.GetChangeableMailboxes(retrievalService, context.ProviderConfidence), context.TimeZone), context, token);
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default) =>
-        await this.runner.RunAsync(ReadRequest(arguments, this.runner.GetChangeableMailboxes(context.ProviderConfidence), TimeZoneInfo.Local), context, TimeZoneInfo.Local, token);
+        await this.runner.RunAsync(ReadRequest(arguments, MailChangeRunner.GetChangeableMailboxes(retrievalService, context.ProviderConfidence), TimeZoneInfo.Local), context, TimeZoneInfo.Local, token);
 
     /// <summary>
     /// Reads what the model asked for, and refuses what does not fit the mailboxes offered.

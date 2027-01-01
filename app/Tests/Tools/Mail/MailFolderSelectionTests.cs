@@ -33,7 +33,7 @@ public sealed class MailFolderSelectionTests
     [Test]
     public void TheWholeMailboxLeavesOutWhatWasThrownAway()
     {
-        var selection = MailFolderSelection.Select(SERVER_FOLDERS, string.Empty, true);
+        var selection = Select(SERVER_FOLDERS, string.Empty, true);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(selection.RootFolderFound, Is.True);
@@ -56,16 +56,16 @@ public sealed class MailFolderSelectionTests
 
     [Test]
     public void WithoutTheSentMailsAndDraftsTheWholeMailboxStaysWhole() =>
-        Assert.That(MailFolderSelection.Select(SERVER_FOLDERS, string.Empty, false).Folders, Is.EqualTo(MailFolderSelection.Select(SERVER_FOLDERS, string.Empty, true).Folders), "Without a root folder, the sent mails and the drafts belong to the whole mailbox anyway.");
+        Assert.That(Select(SERVER_FOLDERS, string.Empty, false).Folders, Is.EqualTo(Select(SERVER_FOLDERS, string.Empty, true).Folders), "Without a root folder, the sent mails and the drafts belong to the whole mailbox anyway.");
 
     [Test]
     public void ARootFolderTakesItsSubfoldersAlongAndNothingElse() =>
-        Assert.That(MailFolderSelection.Select(SERVER_FOLDERS, "Projects", false).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "Projects", "Projects/Alpha", "Projects/Alpha/Drafts of the board" }), "A folder merely starting with the same name got in.");
+        Assert.That(Select(SERVER_FOLDERS, "Projects", false).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "Projects", "Projects/Alpha", "Projects/Alpha/Drafts of the board" }), "A folder merely starting with the same name got in.");
 
     [TestCase(true, new[] { "INBOX", "Sent", "Drafts", "INBOX/Invoices" })]
     [TestCase(false, new[] { "INBOX", "INBOX/Invoices" })]
     public void SentMailsAndDraftsComeAlongFromOutsideTheRootFolderWhenIncluded(bool includeSentAndDrafts, string[] expectedFolders) =>
-        Assert.That(MailFolderSelection.Select(SERVER_FOLDERS, "INBOX", includeSentAndDrafts).Folders.Select(folder => folder.FullName), Is.EqualTo(expectedFolders), "The subfolders of the sent mails must stay out, since the server marks only the folder itself.");
+        Assert.That(Select(SERVER_FOLDERS, "INBOX", includeSentAndDrafts).Folders.Select(folder => folder.FullName), Is.EqualTo(expectedFolders), "The subfolders of the sent mails must stay out, since the server marks only the folder itself.");
 
     [TestCase(true)]
     [TestCase(false)]
@@ -80,32 +80,32 @@ public sealed class MailFolderSelectionTests
             Folder("INBOX/Sent", MailFolderSpecialUse.SENT),
         ];
 
-        Assert.That(MailFolderSelection.Select(serverFolders, "INBOX", includeSentAndDrafts).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", "INBOX/Sent", "INBOX/Drafts", "INBOX/Invoices" }));
+        Assert.That(Select(serverFolders, "INBOX", includeSentAndDrafts).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", "INBOX/Sent", "INBOX/Drafts", "INBOX/Invoices" }));
     }
 
     [Test]
     public void SentMailsAsRootFolderCountOnce() =>
-        Assert.That(MailFolderSelection.Select(SERVER_FOLDERS, "Sent", true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "Sent", "Drafts", "Sent/2024" }));
+        Assert.That(Select(SERVER_FOLDERS, "Sent", true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "Sent", "Drafts", "Sent/2024" }));
 
     [Test]
     public void FoldersTheServerDoesNotMarkAreNeverToldByTheirNames()
     {
         IReadOnlyList<MailServerFolder> serverFolders = [Folder("INBOX", isInbox: true), Folder("Drafts"), Folder("Sent")];
-        Assert.That(MailFolderSelection.Select(serverFolders, "INBOX", true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX" }), "A server without the special-use marks leaves nothing to tell these folders by.");
+        Assert.That(Select(serverFolders, "INBOX", true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX" }), "A server without the special-use marks leaves nothing to tell these folders by.");
     }
 
     [Test]
     public void TheInboxIsMatchedWhateverItsCase() =>
-        Assert.That(MailFolderSelection.Select(SERVER_FOLDERS, "inbox", false).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", "INBOX/Invoices" }));
+        Assert.That(Select(SERVER_FOLDERS, "inbox", false).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", "INBOX/Invoices" }));
 
     [Test]
     public void AVirtualFolderCountsWhenItIsTheRootFolder() =>
-        Assert.That(MailFolderSelection.Select(SERVER_FOLDERS, "Starred", false).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "Starred" }));
+        Assert.That(Select(SERVER_FOLDERS, "Starred", false).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "Starred" }));
 
     [Test]
     public void TheTrashNeverCountsNotEvenAsRootFolder()
     {
-        var selection = MailFolderSelection.Select(SERVER_FOLDERS, "Trash", false);
+        var selection = Select(SERVER_FOLDERS, "Trash", false);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(selection.Folders, Is.Empty);
@@ -131,15 +131,15 @@ public sealed class MailFolderSelectionTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(MailFolderSelection.Select(serverFolders, string.Empty, true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", $"{discardedFolder}ed" }), "A folder whose name merely starts the same is none of them.");
-            Assert.That(MailFolderSelection.Select(serverFolders, "INBOX", true).Folders.Select(folder => folder.FullName), Does.Not.Contain($"{discardedFolder}{separator}Sent"), "The folder for sent mails came along from the trash.");
+            Assert.That(Select(serverFolders, string.Empty, true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", $"{discardedFolder}ed" }), "A folder whose name merely starts the same is none of them.");
+            Assert.That(Select(serverFolders, "INBOX", true).Folders.Select(folder => folder.FullName), Does.Not.Contain($"{discardedFolder}{separator}Sent"), "The folder for sent mails came along from the trash.");
         }
     }
 
     [Test]
     public void AFolderInsideTheTrashNeverCountsNotEvenAsRootFolder()
     {
-        var selection = MailFolderSelection.Select([..SERVER_FOLDERS, Folder("Trash/Old")], "Trash/Old", false);
+        var selection = Select([..SERVER_FOLDERS, Folder("Trash/Old")], "Trash/Old", false);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(selection.Folders, Is.Empty);
@@ -149,12 +149,43 @@ public sealed class MailFolderSelectionTests
 
     [Test]
     public void ATrashTheServerDoesNotMarkIsAFolderLikeAnyOther() =>
-        Assert.That(MailFolderSelection.Select([Folder("INBOX", isInbox: true), Folder("Trash"), Folder("Trash/Old")], string.Empty, true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", "Trash", "Trash/Old" }), "AI Studio guessed by the name.");
+        Assert.That(Select([Folder("INBOX", isInbox: true), Folder("Trash"), Folder("Trash/Old")], string.Empty, true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", "Trash", "Trash/Old" }), "AI Studio guessed by the name.");
+
+    /// <remarks>
+    /// The folder of AI Studio stays out without being named, since the mails deleted before the user chose another one still lie there.
+    /// </remarks>
+    [Test]
+    public void MailsWhichTheAIDeletedNeverCount()
+    {
+        IReadOnlyList<MailServerFolder> serverFolders =
+        [
+            Folder("INBOX", isInbox: true, separator: '.'),
+            Folder("INBOX.Gelöscht", separator: '.'),
+            Folder("INBOX.Gelöscht.2026", separator: '.'),
+            Folder("INBOX.Gelöschtes", separator: '.'),
+            Folder("INBOX.MindWork AI Studio - Deleted Mails", separator: '.'),
+        ];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Select(serverFolders, string.Empty, true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", "INBOX.Gelöscht", "INBOX.Gelöscht.2026", "INBOX.Gelöschtes" }));
+            Assert.That(Select(serverFolders, string.Empty, true, "INBOX.Gelöscht").Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", "INBOX.Gelöschtes" }));
+            Assert.That(Select(serverFolders, string.Empty, true, "INBOX", "INBOX.Papierkorb").Folders.Select(folder => folder.FullName), Does.Contain("INBOX"), "The inbox holds no deleted mails, whatever somebody wrote into the settings.");
+        }
+    }
+
+    /// <remarks>
+    /// Another mailbox of the account may name such a folder. Following it would remove every mail from the index of this one.
+    /// </remarks>
+    [TestCase("Projects")]
+    [TestCase("Projects/Alpha")]
+    public void TheRootFolderCountsEvenWhenItHoldsDeletedMails(string rootFolder) =>
+        Assert.That(Select(SERVER_FOLDERS, rootFolder, false, "Projects").Folders, Is.EqualTo(Select(SERVER_FOLDERS, rootFolder, false).Folders).And.Not.Empty);
 
     [Test]
     public void ARootFolderTheServerNoLongerListsIsReported()
     {
-        var selection = MailFolderSelection.Select(SERVER_FOLDERS, "Projects/Beta", true);
+        var selection = Select(SERVER_FOLDERS, "Projects/Beta", true);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(selection.RootFolderFound, Is.False, "A renamed root folder would read as a mailbox which became empty, even when the sent mails and the drafts are still there.");
@@ -166,7 +197,7 @@ public sealed class MailFolderSelectionTests
     public void AServerWithoutHierarchyHasNoSubfolders()
     {
         IReadOnlyList<MailServerFolder> flatFolders = [Folder("Projects", separator: '\0'), Folder("Projects.Alpha", separator: '\0')];
-        Assert.That(MailFolderSelection.Select(flatFolders, "Projects", true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "Projects" }));
+        Assert.That(Select(flatFolders, "Projects", true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "Projects" }));
     }
 
     /// <remarks>
@@ -177,11 +208,11 @@ public sealed class MailFolderSelectionTests
     [TestCase("Projects", ExpectedResult = "Projects")]
     [TestCase("[Gmail]", ExpectedResult = "Sent", Description = "The folder itself holds no mails, so the first one of the sync has to do.")]
     [TestCase("Projects/Beta", ExpectedResult = "Sent")]
-    public string? TheFolderWhereNewMailsArriveIsWatched(string rootFolder) => MailFolderSelection.Select(SERVER_FOLDERS, rootFolder, true).FindFolderToWatch(rootFolder)?.FullName;
+    public string? TheFolderWhereNewMailsArriveIsWatched(string rootFolder) => Select(SERVER_FOLDERS, rootFolder, true).FindFolderToWatch(rootFolder)?.FullName;
 
     [Test]
     public void WithoutAnyFolderThereIsNothingToWatch() =>
-        Assert.That(MailFolderSelection.Select([], string.Empty, true).FindFolderToWatch(string.Empty), Is.Null);
+        Assert.That(Select([], string.Empty, true).FindFolderToWatch(string.Empty), Is.Null);
 
     [TestCase(MailFolderSpecialUse.DRAFTS, false)]
     [TestCase(MailFolderSpecialUse.SENT, true)]
@@ -210,6 +241,8 @@ public sealed class MailFolderSelectionTests
     [TestCase("INBOX.Gesendet", MailFolderSpecialUse.SENT, "inbox", ExpectedResult = true)]
     [TestCase("Gesendet", MailFolderSpecialUse.SENT, "Gesendet", ExpectedResult = true)]
     public bool AFolderOfTheIndexLiesWithinTheRootFolder(string folderPath, MailFolderSpecialUse specialUse, string rootFolder) => MailFolderSelection.IsWithinRoot(folderPath, specialUse, rootFolder);
+
+    private static MailFolderSelection Select(IReadOnlyList<MailServerFolder> serverFolders, string rootFolder, bool includeSentAndDrafts, params string[] deletionFolders) => MailFolderSelection.Select(serverFolders, rootFolder, includeSentAndDrafts, deletionFolders);
 
     private static MailServerFolder Folder(string fullName, MailFolderSpecialUse specialUse = MailFolderSpecialUse.NONE, bool isInbox = false, bool canSelect = true, char separator = '/')
     {

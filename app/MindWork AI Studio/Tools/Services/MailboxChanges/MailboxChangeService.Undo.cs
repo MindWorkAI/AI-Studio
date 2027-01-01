@@ -64,7 +64,9 @@ public sealed partial class MailboxChangeService
         var pendingMailIds = await GetMailIdsAsync(journal, change.Id, MailChangeState.PENDING, token);
         var mailIds = changedMailIds.Union(pendingMailIds, StringComparer.Ordinal).ToList();
         var knownMailIds = await indexStore.GetKnownMailIdsAsync(change.MailboxId, mailIds, token);
-        var movedOnCount = change.Action.TargetFolderPath is { } targetFolderPath
+
+        // The index knows nothing of the folder for deleted mails, so nobody can tell beforehand which of them are still there:
+        var movedOnCount = change.Action is { IsDeletion: false, TargetFolderPath: { } targetFolderPath }
             ? (await indexStore.GetMailPlacesAsync(change.MailboxId, changedMailIds, token)).Count(mail => mail.Locations.All(location => location.FolderPath != targetFolderPath))
             : 0;
 

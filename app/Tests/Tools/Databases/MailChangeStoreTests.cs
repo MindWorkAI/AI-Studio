@@ -139,6 +139,71 @@ public sealed class MailChangeStoreTests
         }
     }
 
+    /// <remarks>
+    /// The names contain the wildcards of SQL, and one folder only begins like the renamed one.
+    /// </remarks>
+    [Test]
+    public async Task AFolderKeepsItsMailsAndItsSyncUnderAnotherName()
+    {
+        const string INSIDE = ARCHIVE + "/100%_日本";
+        const string SIMILAR = ARCHIVE + "_2";
+        var inside = new MailFolderRecord(INSIDE, MailFolderSpecialUse.NONE, 8, 12, 345, 6, 1, RECEIVED);
+        foreach (var folder in new[] { inside, inside with { Path = SIMILAR } })
+            await this.Client.UpsertMailFolderAsync(DATA_SOURCE_ID, folder, TOKEN);
+
+        var offerId = await this.StoreMailAsync("offer", At(ARCHIVE, 1), At(INSIDE, 2, new(true, false, true)), At(SIMILAR, 3));
+        await this.store.StoreMailAsync(OTHER_DATA_SOURCE_ID, "stranger", "Angebot", "Text", Mail(At(ARCHIVE, 4)));
+
+        await this.Client.RenameMailFolderAsync([DATA_SOURCE_ID], new(ARCHIVE, "Archiv/Ablage", '/'), TOKEN);
+
+        var folders = await this.Client.GetMailFoldersAsync(DATA_SOURCE_ID, TOKEN);
+        var otherFolders = await this.Client.GetMailFoldersAsync(OTHER_DATA_SOURCE_ID, TOKEN);
+        var places = await this.Client.GetMailPlacesAsync(DATA_SOURCE_ID, [offerId], TOKEN);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(folders.Select(folder => folder.Path), Is.EquivalentTo(new[] { INBOX, "Archiv/Ablage", "Archiv/Ablage/100%_日本", SIMILAR }));
+            Assert.That(folders.Single(folder => folder.Path.EndsWith("日本", StringComparison.Ordinal)), Is.EqualTo(inside with { Path = "Archiv/Ablage/100%_日本" }), "The next sync has nothing to do.");
+            Assert.That(places.Single().Locations, Is.EquivalentTo(new[] { At("Archiv/Ablage", 1), At("Archiv/Ablage/100%_日本", 2, new(true, false, true)), At(SIMILAR, 3) }));
+            Assert.That(otherFolders.Select(folder => folder.Path), Is.EquivalentTo(new[] { INBOX, ARCHIVE }), "Only the mailboxes of the account share the folder.");
+        }
+    }
+
+    [Test]
+    public async Task EveryMailboxOfAnAccountFollowsARenamedFolder()
+    {
+        await this.Client.DeleteMailFolderAsync(OTHER_DATA_SOURCE_ID, INBOX, TOKEN);
+
+        var rename = new MailFolderRename(ARCHIVE, "Archiv/Ablage", '/');
+        await this.Client.RenameMailFolderAsync([DATA_SOURCE_ID, OTHER_DATA_SOURCE_ID, "no such mailbox"], rename, TOKEN);
+        await this.Client.RenameMailFolderAsync([DATA_SOURCE_ID, OTHER_DATA_SOURCE_ID], rename, TOKEN);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await this.Client.GetMailFoldersAsync(DATA_SOURCE_ID, TOKEN)).Select(folder => folder.Path), Is.EquivalentTo(new[] { INBOX, "Archiv/Ablage" }));
+            Assert.That((await this.Client.GetMailFoldersAsync(OTHER_DATA_SOURCE_ID, TOKEN)).Select(folder => folder.Path), Is.EqualTo(new[] { "Archiv/Ablage" }));
+        }
+    }
+
+    [Test]
+    public async Task AFolderTheServerNoLongerHasGivesWayToARenamedOne()
+    {
+        await this.Client.UpsertMailFolderAsync(DATA_SOURCE_ID, new MailFolderRecord("Archiv/Ablage", MailFolderSpecialUse.NONE, 5, null, null, null, null, null), TOKEN);
+        var offerId = await this.StoreMailAsync("offer", At(ARCHIVE, 1));
+        await this.StoreMailAsync("report", At("Archiv/Ablage", 1));
+
+        await this.Client.RenameMailFolderAsync([DATA_SOURCE_ID], new(ARCHIVE, "Archiv/Ablage", '/'), TOKEN);
+
+        var folders = await this.Client.GetMailFoldersAsync(DATA_SOURCE_ID, TOKEN);
+        var places = await this.Client.GetMailPlacesAsync(DATA_SOURCE_ID, [offerId], TOKEN);
+        var orphans = await this.Client.GetOrphanedMailsAsync(DATA_SOURCE_ID, DateTimeOffset.UtcNow.AddMinutes(1), TOKEN);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(folders.Single(folder => folder.Path == "Archiv/Ablage").UidValidity, Is.EqualTo(7));
+            Assert.That(places.Single().Locations, Is.EqualTo(new[] { At("Archiv/Ablage", 1) }));
+            Assert.That(orphans, Is.EqualTo(new[] { "mail:report" }), "The next sync decides about it, as about every mail of a folder which is gone.");
+        }
+    }
+
     private Task<string> StoreMailAsync(string name, params MailLocationRecord[] locations) => this.store.StoreMailAsync(DATA_SOURCE_ID, name, "Angebot für die Prüfung", "Text", Mail(locations));
 
     private static MailLocationRecord At(string folderPath, long uid, MailFlags flags = default) => new(folderPath, uid, flags);

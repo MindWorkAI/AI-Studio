@@ -368,13 +368,13 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     private async Task<MailboxSyncResult> SyncAsync(IndexedRunContext context, DataSourceMailbox mailbox, ImapMailboxConnector connector, DataSourceEmbeddingRefreshMode refreshMode, CancellationToken token)
     {
         var runStartedUtc = DateTimeOffset.UtcNow;
-        var baselineScope = MailboxBaselineScope.Of(mailbox, context.Pass.RunSignature.EmbeddingSignature);
+        var baselineScope = MailboxBaselineScope.Of(mailbox, settingsManager.GetMailAccount(mailbox), context.Pass.RunSignature.EmbeddingSignature);
         var baseline = this.TakeBaseline(mailbox.Id, refreshMode, baselineScope, runStartedUtc);
         DocumentRunProgress? progress = null;
 
         try
         {
-            var selection = MailFolderSelection.Select(await connector.GetFoldersAsync(true, token), mailbox.RootFolder, mailbox.IncludeSentAndDrafts);
+            var selection = baselineScope.SelectFolders(await connector.GetFoldersAsync(true, token));
             if (!selection.RootFolderFound)
             {
                 //

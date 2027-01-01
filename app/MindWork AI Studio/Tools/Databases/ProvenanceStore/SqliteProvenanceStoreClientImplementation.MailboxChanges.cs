@@ -1,3 +1,5 @@
+using AIStudio.Tools.Mail;
+
 using Microsoft.EntityFrameworkCore;
 
 namespace AIStudio.Tools.Databases.ProvenanceStore;
@@ -6,6 +8,9 @@ public sealed partial class SqliteProvenanceStoreClientImplementation
 {
     public override Task<bool> BeginMailboxChangeAsync(MailboxChange change, CancellationToken token) => Task.Run(async () =>
     {
+        if (change.Action is { IsDeletion: true, TargetFolderPath: null })
+            throw new ArgumentException("A deletion is noted once its folder is known, or nobody could undo it.", nameof(change));
+
         await using var context = this.CreateContext();
         context.MailboxChanges.Add(new MailboxChangeEntity
         {
@@ -15,6 +20,7 @@ public sealed partial class SqliteProvenanceStoreClientImplementation
             SetSeen = change.Action.SetSeen,
             SetFlagged = change.Action.SetFlagged,
             TargetFolderPath = change.Action.TargetFolderPath,
+            IsDeletion = change.Action.IsDeletion,
             CreatedAtUtc = change.CreatedAtUtc,
             UndoesChangeId = change.UndoesChangeId is { } undoesChangeId ? ToKey(undoesChangeId) : null,
         });
@@ -162,6 +168,41 @@ public sealed partial class SqliteProvenanceStoreClientImplementation
 
     /// <inheritdoc />
     /// <remarks>
+    /// Many changes name few folders. So the paths are looked at once each, and nothing compares them with
+    /// the wildcards of SQL, which a folder name may contain.
+    /// </remarks>
+    public override Task RenameMailFolderAsync(IReadOnlyCollection<string> mailboxIds, MailFolderRename rename, CancellationToken token) => Task.Run(async () =>
+    {
+        var mailboxKeys = mailboxIds.Distinct(StringComparer.Ordinal).ToList();
+        await using var context = this.CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync(token);
+
+        var changes = context.MailboxChanges.Where(change => mailboxKeys.Contains(change.MailboxId));
+        var changeKeys = changes.Select(change => change.Id);
+        var batches = context.MailChangeBatches.Where(batch => changeKeys.Contains(batch.ChangeId));
+
+        var targetPaths = changes.Select(change => change.TargetFolderPath).Union(batches.Select(batch => batch.TargetFolderPath)).Where(path => path != null).Select(path => path!);
+        foreach (var path in await FindAffectedAsync(targetPaths))
+        {
+            var newPath = rename.GetNewPath(path);
+            await changes.Where(change => change.TargetFolderPath == path).ExecuteUpdateAsync(setters => setters.SetProperty(change => change.TargetFolderPath, newPath), token);
+            await batches.Where(batch => batch.TargetFolderPath == path).ExecuteUpdateAsync(setters => setters.SetProperty(batch => batch.TargetFolderPath, newPath), token);
+        }
+
+        foreach (var path in await FindAffectedAsync(batches.Select(batch => batch.FolderPath)))
+        {
+            var newPath = rename.GetNewPath(path);
+            await batches.Where(batch => batch.FolderPath == path).ExecuteUpdateAsync(setters => setters.SetProperty(batch => batch.FolderPath, newPath), token);
+        }
+
+        await transaction.CommitAsync(token);
+        return;
+
+        async Task<IReadOnlyList<string>> FindAffectedAsync(IQueryable<string> paths) => (await paths.Distinct().ToListAsync(token)).Where(rename.Affects).ToList();
+    }, token);
+
+    /// <inheritdoc />
+    /// <remarks>
     /// The steps and mails of a change go along with it, by their foreign keys.
     /// </remarks>
     public override Task<int> DeleteMailboxChangesAsync(IReadOnlyCollection<Guid> ownerIds, CancellationToken token, DateTimeOffset? createdBefore = null) => Task.Run(async () =>
@@ -189,7 +230,7 @@ public sealed partial class SqliteProvenanceStoreClientImplementation
         Guid.Parse(change.Id),
         Guid.Parse(change.OwnerId),
         change.MailboxId,
-        ToMailChangeAction(change.SetSeen, change.SetFlagged, change.TargetFolderPath),
+        change is { IsDeletion: true, TargetFolderPath: { } deletionFolderPath } ? MailChangeAction.DeleteInto(deletionFolderPath) : ToMailChangeAction(change.SetSeen, change.SetFlagged, change.TargetFolderPath),
         change.CreatedAtUtc,
         change.UndoesChangeId is null ? null : Guid.Parse(change.UndoesChangeId));
 

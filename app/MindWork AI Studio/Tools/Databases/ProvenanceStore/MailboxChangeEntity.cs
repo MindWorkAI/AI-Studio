@@ -20,6 +20,11 @@ internal sealed class MailboxChangeEntity
 
     public string? TargetFolderPath { get; set; }
 
+    /// <summary>
+    /// Whether the mails moved because the user wanted them deleted. Its steps do not say so, they only move mails.
+    /// </summary>
+    public bool IsDeletion { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; }
 
     public string? UndoesChangeId { get; set; }

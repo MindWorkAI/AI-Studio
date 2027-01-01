@@ -109,6 +109,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
     private MailboxPasswordEncoding dataPasswordEncoding = MailboxPasswordEncoding.DEFAULT;
     private string dataRootFolder = string.Empty;
     private bool dataIncludeSentAndDrafts = true;
+    private string dataDeletionFolder = string.Empty;
     private MailboxMaxAge dataMaxAge = MailboxMaxAge.LAST_12_MONTHS;
     private bool dataIndexAttachments = true;
     private int dataMaxAttachmentSizeMegabytes = 10;
@@ -135,6 +136,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
     private bool isTestingConnection;
     private IReadOnlyList<MailServerFolder> serverFolders = [];
     private string folderIssue = string.Empty;
+    private string newDeletionFolderIssue = string.Empty;
 
     // The language of the operating system, which tells the encoding to offer after a refused sign-in, cf. MailboxPasswordEncoding.Suggest:
     private string osLanguage = string.Empty;
@@ -192,6 +194,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
             this.dataPasswordEncoding = this.DataSource.PasswordEncoding;
             this.dataRootFolder = this.DataSource.RootFolder;
             this.dataIncludeSentAndDrafts = this.DataSource.IncludeSentAndDrafts;
+            this.dataDeletionFolder = this.DataSource.DeletionFolder;
             this.dataMaxAge = this.DataSource.MaxAge;
             this.dataIndexAttachments = this.DataSource.IndexAttachments;
             this.dataMaxAttachmentSizeMegabytes = this.DataSource.MaxAttachmentSizeMegabytes;
@@ -396,6 +399,67 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
     // Without a root folder, the sent mails and the drafts belong to the whole mailbox anyway:
     private bool HasRootFolder => !string.IsNullOrEmpty(this.dataRootFolder);
 
+    private string AIStudioDeletionFolderText => string.Format(T("Folder of AI Studio: {0}"), MailDeletionFolder.DEFAULT_NAME);
+
+    private string DeletionFolderText => string.IsNullOrEmpty(this.dataDeletionFolder) ? this.AIStudioDeletionFolderText : this.dataDeletionFolder;
+
+    /// <summary>
+    /// Whether the folder AI Studio creates on its own would be of no use on this server, cf. MailDeletionFolder.NeedsChoice.
+    /// </summary>
+    private bool NeedsDeletionFolder => MailDeletionFolder.NeedsChoice(this.serverFolders);
+
+    private string NoDeletionFolderText => this.NeedsDeletionFolder ? T("No folder selected yet") : this.AIStudioDeletionFolderText;
+
+    /// <summary>
+    /// What the settings say about the account, with what the user entered here so far.
+    /// </summary>
+    private MailAccount Account => this.SettingsManager.GetMailAccount(this.CreateDataSource());
+
+    /// <summary>
+    /// Whether AI Studio could index a folder. One which takes deleted mails stays out of every index of the account.
+    /// </summary>
+    private Func<MailServerFolder, bool> RootFolderRule
+    {
+        get
+        {
+            var deletionFolders = MailDeletionFolder.FindAll(this.serverFolders, this.Account.DeletionFolders).ToList();
+            return folder => MailFolderPicker.CanBeSelected(folder, this.serverFolders) && !MailFolderSelection.IsWithin(folder, deletionFolders);
+        }
+    }
+
+    private Func<MailServerFolder, bool> DeletionFolderRule
+    {
+        get
+        {
+            var account = this.Account;
+            return folder => MailDeletionFolder.IsSuitable(folder, this.serverFolders, account);
+        }
+    }
+
+    /// <summary>
+    /// Why the AI cannot delete mails with the current choice, or empty. Nothing else depends on it, so the mailbox can be saved all the same.
+    /// </summary>
+    private string DeletionFolderIssue
+    {
+        get
+        {
+            if (!this.ConnectionTestSucceeded)
+                return string.Empty;
+
+            if (string.IsNullOrEmpty(this.dataDeletionFolder))
+                return this.NeedsDeletionFolder
+                    ? TA("Your mail server has a folder which shows all mails. A deleted mail would still turn up there, and the AI would find it again, unless it lies in the trash. So the AI cannot delete mails until you select the trash here. Mind that your mail server may empty the trash on its own after some time.")
+                    : string.Empty;
+
+            if (MailDeletionFolder.Find(this.serverFolders, this.dataDeletionFolder) is not { } folder)
+                return string.Format(TA("The selected folder '{0}' is no longer there. Please select another one. Until then, the AI cannot delete mails."), this.dataDeletionFolder);
+
+            return this.DeletionFolderRule(folder)
+                ? string.Empty
+                : string.Format(TA("The selected folder '{0}' cannot take the deleted mails, e.g., because AI Studio indexes it. Please select another one. Until then, the AI cannot delete mails."), this.dataDeletionFolder);
+        }
+    }
+
     private string ConfidenceLevelText => this.dataConfidenceLevel is ConfidenceLevel.NONE ? string.Empty : this.dataConfidenceLevel.Name;
 
     private OutboundDataRestriction MinimumOutboundDataRestriction => this.SettingsManager.ConfigurationData.MailboxSettings.MinimumOutboundDataRestriction;
@@ -455,6 +519,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
         RootFolder = this.CanChangeSource ? this.dataRootFolder : this.DataSource.RootFolder,
 
         IncludeSentAndDrafts = this.dataIncludeSentAndDrafts,
+        DeletionFolder = this.dataDeletionFolder,
         Port = this.dataPort,
         TransportSecurity = this.dataTransportSecurity,
         AuthMethod = MailboxAuthMethod.PASSWORD,
@@ -582,6 +647,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
         var serverAnswer = string.Empty;
         this.isTestingConnection = true;
         this.folderIssue = string.Empty;
+        this.newDeletionFolderIssue = string.Empty;
 
         try
         {
@@ -619,11 +685,22 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
         await this.form.ValidateAsync();
     }
 
-    private async Task<MailServerFolder?> CreateFolder(string parentFullName, string name)
+    private Task<MailServerFolder?> CreateRootFolder(string parentFullName, string name) => this.CreateFolder(parentFullName, name, issue => this.folderIssue = issue);
+
+    private Task<MailServerFolder?> CreateDeletionFolder(string parentFullName, string name) => this.CreateFolder(parentFullName, name, issue => this.newDeletionFolderIssue = issue);
+
+    /// <summary>
+    /// Creates a folder on the server.
+    /// </summary>
+    /// <param name="parentFullName">The full name of the folder to create it in, or empty for the top level.</param>
+    /// <param name="name">The name of the new folder.</param>
+    /// <param name="showIssue">Shows why the folder was not created, next to where the user asked for it. Empty for no issue.</param>
+    /// <returns>The folder, or null when the server did not create it.</returns>
+    private async Task<MailServerFolder?> CreateFolder(string parentFullName, string name, Action<string> showIssue)
     {
         var settings = this.CurrentSettings;
         var serverAnswer = string.Empty;
-        this.folderIssue = string.Empty;
+        showIssue(string.Empty);
 
         MailboxConnectionFailure? failure = null;
         try
@@ -641,21 +718,21 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
         {
             failure = e.Failure;
             serverAnswer = e.InnerException?.Message ?? string.Empty;
-            this.folderIssue = e.Failure is MailboxConnectionFailure.SERVER_ERROR
+            showIssue(e.Failure is MailboxConnectionFailure.SERVER_ERROR
                 ? T("The server did not create the folder. Perhaps a folder of this name exists already.")
-                : e.Failure.Description;
+                : e.Failure.Description);
 
             this.Logger.LogWarning($"Creating a folder in the mailbox '{this.dataId}' failed: {e.Failure} ({e.InnerException?.GetType().Name ?? "no inner exception"}).");
             return null;
         }
         catch (ArgumentException)
         {
-            this.folderIssue = T("This name is too long, or it contains a character the server reserves for folder paths.");
+            showIssue(T("This name is too long, or it contains a character the server reserves for folder paths."));
             return null;
         }
         catch (OperationCanceledException)
         {
-            this.folderIssue = MailboxConnectionFailure.NETWORK_UNAVAILABLE.Description;
+            showIssue(MailboxConnectionFailure.NETWORK_UNAVAILABLE.Description);
             return null;
         }
         finally

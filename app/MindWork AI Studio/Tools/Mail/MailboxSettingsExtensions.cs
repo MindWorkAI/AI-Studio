@@ -27,5 +27,11 @@ public static class MailboxSettingsExtensions
         /// </remarks>
         /// <param name="mailboxId">The id of the mailbox.</param>
         public bool HasMailbox(string mailboxId) => settingsManager.AreMailboxesEnabled && settingsManager.ConfigurationData.Mailboxes.Any(mailbox => mailbox.Id == mailboxId);
+
+        /// <summary>
+        /// Finds out what the settings say right now about the account of a mailbox, which other mailboxes may share.
+        /// </summary>
+        /// <param name="mailbox">The mailbox.</param>
+        public MailAccount GetMailAccount(DataSourceMailbox mailbox) => MailAccount.Of(mailbox, settingsManager.ConfigurationData.Mailboxes);
     }
 }

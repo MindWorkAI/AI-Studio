@@ -27,7 +27,7 @@ public sealed partial class MailboxChangeService
     /// <remarks>
     /// A sync gives the connection back after five minutes at the latest.
     /// </remarks>
-    private static readonly TimeSpan WAIT_LIMIT = TimeSpan.FromMinutes(6);
+    internal static readonly TimeSpan WAIT_LIMIT = TimeSpan.FromMinutes(6);
 
     private readonly IMailboxAccess mailboxAccess;
     private readonly Func<CancellationToken, Task<IndexStoreClient>> getIndexStore;
@@ -131,21 +131,29 @@ public sealed partial class MailboxChangeService
         var startedAt = Stopwatch.GetTimestamp();
         var status = await this.WorkThroughLeasesAsync(run, stopToken);
         var isSyncRequested = run.NeedsSync && await this.mailboxAccess.RequestMailboxSyncAsync(change.MailboxId);
+
+        // Their indexes forgot the deleted mails, but learn only from a sync where a mail lies again, or what went on in folders this mailbox does not have:
+        if (change.Action.IsDeletion && run.IsNoted)
+            foreach (var mailboxId in run.OtherMailboxIds)
+                await this.mailboxAccess.RequestMailboxSyncAsync(mailboxId);
+
         var outcome = new MailboxChangeOutcome(status, run.IsNoted ? change.Id : null, run.GetResults(), run.LeftIndexCount, run.ElsewhereCount, isSyncRequested);
         this.logger.LogInformation(
-            "Change {ChangeId} in mailbox '{MailboxId}' ended with {Status} after {Seconds:F1} seconds. IsUndo={IsUndo}, IsMove={IsMove}, Mails={MailCount}, Changed={ChangedCount}, AlreadyDone={AlreadyDoneCount}, NotReached={NotReachedCount}, Uncertain={UncertainCount}, LeftIndex={LeftIndexCount}.",
+            "Change {ChangeId} in mailbox '{MailboxId}' ended with {Status} after {Seconds:F1} seconds. IsUndo={IsUndo}, IsMove={IsMove}, IsDeletion={IsDeletion}, Mails={MailCount}, Changed={ChangedCount}, AlreadyDone={AlreadyDoneCount}, NotReached={NotReachedCount}, Uncertain={UncertainCount}, LeftIndex={LeftIndexCount}, Elsewhere={ElsewhereCount}.",
             change.Id,
             change.MailboxId,
             status,
             Stopwatch.GetElapsedTime(startedAt).TotalSeconds,
             change.UndoesChangeId is not null,
-            change.Action.TargetFolderPath is not null,
+            change.Action.MovesMails,
+            change.Action.IsDeletion,
             outcome.Results.Count,
             outcome.Count(MailChangeResult.CHANGED),
             outcome.Count(MailChangeResult.ALREADY_DONE),
             outcome.Count(MailChangeResult.NOT_REACHED),
             outcome.Count(MailChangeResult.UNCERTAIN),
-            outcome.LeftIndexCount);
+            outcome.LeftIndexCount,
+            outcome.ElsewhereCount);
 
         return outcome;
     }
@@ -193,19 +201,8 @@ public sealed partial class MailboxChangeService
                     continue;
 
                 default:
-                    return ToChangeStatus(leaseStatus);
+                    return leaseStatus.ToChangeStatus();
             }
         }
     }
-
-    private static MailboxChangeStatus ToChangeStatus(MailboxLeaseStatus status) => status switch
-    {
-        MailboxLeaseStatus.BUSY => MailboxChangeStatus.BUSY,
-        MailboxLeaseStatus.SERVER_NOT_ALLOWED => MailboxChangeStatus.SERVER_NOT_ALLOWED,
-        MailboxLeaseStatus.SIGN_IN_REFUSED => MailboxChangeStatus.SIGN_IN_REFUSED,
-        MailboxLeaseStatus.PASSWORD_UNREADABLE => MailboxChangeStatus.PASSWORD_UNREADABLE,
-        MailboxLeaseStatus.CONNECTION_FAILED or MailboxLeaseStatus.TIMED_OUT => MailboxChangeStatus.CONNECTION_FAILED,
-
-        _ => MailboxChangeStatus.NOT_AVAILABLE,
-    };
 }

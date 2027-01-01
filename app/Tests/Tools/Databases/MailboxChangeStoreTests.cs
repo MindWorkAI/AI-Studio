@@ -1,5 +1,9 @@
 using AIStudio.Tools.Databases.ProvenanceStore;
 
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+
 namespace AIStudio.Tests.Tools.Databases;
 
 /// <summary>
@@ -12,6 +16,7 @@ namespace AIStudio.Tests.Tools.Databases;
 public sealed class MailboxChangeStoreTests
 {
     private const string MAILBOX_ID = "3e7a1c94-5b2d-4f8e-a6c0-9d1b2e3f4a5c";
+    private const string OTHER_MAILBOX_ID = "8b4d2f61-0c9e-4a37-b5d8-7e6f5a4b3c2d";
     private const string ARCHIVE = "Archiv/Prüfung März";
 
     private static readonly DateTimeOffset CREATED = new(2026, 12, 31, 10, 0, 0, TimeSpan.Zero);
@@ -156,6 +161,40 @@ public sealed class MailboxChangeStoreTests
         }
     }
 
+    /// <remarks>
+    /// The steps only move mails. Whether the user wanted them deleted is known to the change alone.
+    /// </remarks>
+    [Test]
+    public async Task ADeletionIsToldApartFromAMoveIntoTheSameFolder()
+    {
+        var ownerId = Guid.NewGuid();
+        var deletion = Change(ownerId, MailChangeAction.DeleteInto(ARCHIVE));
+        var move = Change(ownerId, MailChangeAction.MoveTo(ARCHIVE)) with { CreatedAtUtc = CREATED.AddMinutes(1) };
+        await this.Client.BeginMailboxChangeAsync(deletion, TOKEN);
+        await this.Client.BeginMailboxChangeAsync(move, TOKEN);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await this.Client.GetMailboxChangesAsync(ownerId, TOKEN)).Select(overview => overview.Change), Is.EqualTo(new[] { deletion, move }));
+            await Assert.ThatAsync(() => this.Client.BeginMailboxChangeAsync(Change(ownerId, MailChangeAction.Delete()), TOKEN), Throws.ArgumentException, "Nobody could undo it without knowing the folder.");
+        }
+    }
+
+    [Test]
+    public async Task AChangeFromBeforeTheAIDeletedMailsIsNoDeletion()
+    {
+        var ownerId = Guid.NewGuid();
+        await using (var context = this.store.CreateContext())
+        {
+            await context.GetService<IMigrator>().MigrateAsync("20261231000000_MailboxChanges");
+            await context.Database.ExecuteSqlAsync($"INSERT INTO mailbox_changes (id, owner_id, mailbox_id, target_folder_path, created_at_utc) VALUES ({Guid.NewGuid().ToString()}, {ownerId.ToString()}, {MAILBOX_ID}, {ARCHIVE}, '2026-12-31T10:00:00.0000000+00:00')");
+        }
+
+        await this.store.MigrateAsync();
+        var change = (await this.Client.GetMailboxChangesAsync(ownerId, TOKEN)).Single().Change;
+        Assert.That(change.Action, Is.EqualTo(MailChangeAction.MoveTo(ARCHIVE)));
+    }
+
     [Test]
     public async Task DeletingAChatTakesItsChangesAlong()
     {
@@ -202,6 +241,49 @@ public sealed class MailboxChangeStoreTests
         {
             Assert.That(await standIn.BeginMailboxChangeAsync(change, TOKEN), Is.False);
             await Assert.ThatAsync(() => standIn.BeginMailChangeBatchAsync(change.Id, Batch(change.Action, Mail("a", 1)), TOKEN), Throws.InvalidOperationException);
+            await Assert.ThatAsync(() => standIn.RenameMailFolderAsync([MAILBOX_ID], new(ARCHIVE, "Archiv/Ablage", '/'), TOKEN), Throws.InvalidOperationException, "Nobody could undo the earlier changes of that folder.");
+        }
+    }
+
+    [Test]
+    public async Task TheChangesOfEveryChatFollowARenamedFolder()
+    {
+        var move = Change(Guid.NewGuid(), MailChangeAction.MoveTo(ARCHIVE));
+        var moveBatch = Batch(move.Action, Mail("a", 1));
+        var deletion = Change(Guid.NewGuid(), MailChangeAction.DeleteInto("Papierkorb")) with { MailboxId = OTHER_MAILBOX_ID };
+        var deletionBatch = Batch(MailChangeAction.MoveTo("Papierkorb"), Mail("b", 2)) with { FolderPath = ARCHIVE + "/2026" };
+        var mark = Change(Guid.NewGuid(), MailChangeAction.Mark(true, null));
+        var markBatch = Batch(mark.Action, Mail("c", 3)) with { FolderPath = ARCHIVE, TargetUidValidity = null, TargetUidNext = null };
+        var stranger = Change(Guid.NewGuid(), MailChangeAction.MoveTo(ARCHIVE)) with { MailboxId = "f0e1d2c3-b4a5-4968-8776-655443322110" };
+        var strangerBatch = Batch(stranger.Action, Mail("d", 4)) with { FolderPath = ARCHIVE };
+        await NoteAsync(move, moveBatch);
+        await NoteAsync(deletion, deletionBatch);
+        await NoteAsync(mark, markBatch);
+        await NoteAsync(stranger, strangerBatch);
+
+        await this.Client.RenameMailFolderAsync([MAILBOX_ID, OTHER_MAILBOX_ID], new(ARCHIVE, "Archiv/Ablage", '/'), TOKEN);
+
+        using (Assert.EnterMultipleScope())
+        {
+            await AssertNotedAsync(move with { Action = MailChangeAction.MoveTo("Archiv/Ablage") }, moveBatch with { Action = MailChangeAction.MoveTo("Archiv/Ablage") });
+            await AssertNotedAsync(deletion, deletionBatch with { FolderPath = "Archiv/Ablage/2026" });
+            await AssertNotedAsync(mark, markBatch with { FolderPath = "Archiv/Ablage" });
+            await AssertNotedAsync(stranger, strangerBatch);
+        }
+
+        return;
+
+        async Task NoteAsync(MailboxChange change, MailChangeBatch batch)
+        {
+            await this.Client.BeginMailboxChangeAsync(change, TOKEN);
+            await this.Client.BeginMailChangeBatchAsync(change.Id, batch, TOKEN);
+        }
+
+        async Task AssertNotedAsync(MailboxChange change, MailChangeBatch batch)
+        {
+            var notedBatch = (await this.Client.GetMailChangeBatchesAsync(change.Id, MailChangeState.PENDING, TOKEN)).Single();
+            Assert.That((await this.Client.GetMailboxChangesAsync(change.OwnerId, TOKEN)).Single().Change, Is.EqualTo(change));
+            Assert.That(notedBatch with { Mails = batch.Mails }, Is.EqualTo(batch));
         }
     }
 

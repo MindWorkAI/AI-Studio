@@ -45,6 +45,7 @@ public sealed class MailboxSettingsTests
         Username = "someone@example.org",
         RootFolder = "INBOX/Projects",
         IncludeSentAndDrafts = false,
+        DeletionFolder = "Papierkorb/Prüfung 日本",
         MaxAge = MailboxMaxAge.LAST_24_MONTHS,
         IndexAttachments = false,
         MaxAttachmentSizeMegabytes = 25,
@@ -137,6 +138,13 @@ public sealed class MailboxSettingsTests
         // So the next sync of a mailbox limited to a root folder fetches what it was missing:
         var mailbox = JsonSerializer.Deserialize<DataSourceMailbox>("""{"RootFolder": "INBOX"}""", SettingsManager.JSON_OPTIONS);
         Assert.That(mailbox.IncludeSentAndDrafts, Is.True);
+    }
+
+    [Test]
+    public void AMailboxStoredBeforeTheAIDeletedMailsUsesTheFolderOfAIStudio()
+    {
+        var mailbox = JsonSerializer.Deserialize<DataSourceMailbox>("""{"RootFolder": "INBOX"}""", SettingsManager.JSON_OPTIONS);
+        Assert.That(mailbox.DeletionFolder, Is.Empty);
     }
 
     [Test]

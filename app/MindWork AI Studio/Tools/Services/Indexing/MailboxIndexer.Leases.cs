@@ -13,7 +13,9 @@ namespace AIStudio.Tools.Services.Indexing;
 /// place which has to know when not to sign in.<br/><br/>
 /// Whoever only reads uses LeaseAsync and leaves the index alone. Whoever changes mails uses ChangeAsync
 /// and lets the index follow before the connection goes back: a run which waits meanwhile reads the
-/// index right afterward, and would take moved mails for deleted ones.
+/// index right afterward, and would take moved mails for deleted ones. Whoever changes what several
+/// mailboxes of an account have in common, such as the name of a folder, uses ChangeAccountAsync, so that
+/// no run of any of them gets in between.
 /// </remarks>
 internal sealed partial class MailboxIndexer
 {
@@ -25,6 +27,14 @@ internal sealed partial class MailboxIndexer
     /// nothing to release.
     /// </remarks>
     private readonly ConcurrentDictionary<string, CancellationTokenSource> activeLeases = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Lets a single change at a time keep a whole account busy.
+    /// </summary>
+    /// <remarks>
+    /// Two of them might otherwise hold one connection of the same account each, and wait for the other one's forever.
+    /// </remarks>
+    private readonly SemaphoreSlim accountGate = new(1, 1);
 
     /// <summary>
     /// How long somebody may work with a connection they borrowed. Only tests set another time.
@@ -77,14 +87,52 @@ internal sealed partial class MailboxIndexer
     /// <summary>
     /// Lets somebody outside a sync change mails with the connection of a mailbox. Nobody but the given function signs in, and it is asked once at most.
     /// </summary>
-    internal async Task<MailboxLeaseResult<T>> ChangeAsync<T>(IndexStoreClient indexStore, string mailboxId, Func<DataSourceMailbox?> findMailbox, TimeSpan waitLimit, IndexingPauses pauses, Func<DataSourceMailbox, CancellationToken, Task<MailboxSignInResult>> signInAsync, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken)
+    internal Task<MailboxLeaseResult<T>> ChangeAsync<T>(IndexStoreClient indexStore, string mailboxId, Func<DataSourceMailbox?> findMailbox, TimeSpan waitLimit, IndexingPauses pauses, Func<DataSourceMailbox, CancellationToken, Task<MailboxSignInResult>> signInAsync, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken) =>
+        this.ChangeAsync(indexStore, mailboxId, findMailbox, waitLimit, pauses, false, signInAsync, changeAsync, stopToken);
+
+    /// <summary>
+    /// Lets somebody outside a sync change what all mailboxes of an account have in common, while nobody else works with any of them.
+    /// </summary>
+    /// <param name="indexStore">The index store.</param>
+    /// <param name="mailboxId">The id of the mailbox whose connection does the work.</param>
+    /// <param name="findMailbox">Finds the settings of the mailbox, cf. LeaseAsync.</param>
+    /// <param name="waitLimit">How long to wait at most until every mailbox of the account is free and no backup copies the index, or Timeout.InfiniteTimeSpan.</param>
+    /// <param name="pauses">The pauses of the indexing, cf. ChangeAsync.</param>
+    /// <param name="changeAsync">The work.</param>
+    /// <param name="stopToken">Ends the waiting, cf. ChangeAsync.</param>
+    /// <typeparam name="T">What the work returns.</typeparam>
+    /// <returns>What came of it.</returns>
+    /// <exception cref="OperationCanceledException">The caller lost interest before it was the turn of the work.</exception>
+    public Task<MailboxLeaseResult<T>> ChangeAccountAsync<T>(IndexStoreClient indexStore, string mailboxId, Func<DataSourceMailbox?> findMailbox, TimeSpan waitLimit, IndexingPauses pauses, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken) =>
+        this.ChangeAccountAsync(indexStore, mailboxId, findMailbox, waitLimit, pauses, (mailbox, token) => this.SignInAsync(indexStore, mailbox, false, token), changeAsync, stopToken);
+
+    /// <summary>
+    /// Lets somebody outside a sync change what all mailboxes of an account have in common. Nobody but the given function signs in, and it is asked once at most.
+    /// </summary>
+    internal async Task<MailboxLeaseResult<T>> ChangeAccountAsync<T>(IndexStoreClient indexStore, string mailboxId, Func<DataSourceMailbox?> findMailbox, TimeSpan waitLimit, IndexingPauses pauses, Func<DataSourceMailbox, CancellationToken, Task<MailboxSignInResult>> signInAsync, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        if (!await this.accountGate.WaitAsync(waitLimit, stopToken))
+            return new(MailboxLeaseStatus.BUSY);
+
+        try
+        {
+            return await this.ChangeAsync(indexStore, mailboxId, findMailbox, GetRemainingTime(waitLimit, stopwatch), pauses, true, signInAsync, changeAsync, stopToken);
+        }
+        finally
+        {
+            this.accountGate.Release();
+        }
+    }
+
+    private async Task<MailboxLeaseResult<T>> ChangeAsync<T>(IndexStoreClient indexStore, string mailboxId, Func<DataSourceMailbox?> findMailbox, TimeSpan waitLimit, IndexingPauses pauses, bool keepsAccountBusy, Func<DataSourceMailbox, CancellationToken, Task<MailboxSignInResult>> signInAsync, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken)
     {
         var stopwatch = Stopwatch.StartNew();
         while (true)
         {
             try
             {
-                await pauses.WaitWhilePausedAsync(stopToken).WaitAsync(GetRemainingTime(), stopToken);
+                await pauses.WaitWhilePausedAsync(stopToken).WaitAsync(GetRemainingTime(waitLimit, stopwatch), stopToken);
             }
             catch (TimeoutException)
             {
@@ -94,49 +142,76 @@ internal sealed partial class MailboxIndexer
             //
             // The work counts as writing only once the connection is free. Waiting for a sync, it would
             // keep a backup waiting which has just stopped that very sync. When a pause began meanwhile,
-            // the connection goes back until the pause is over:
+            // the connection goes back until the pause is over, together with the other mailboxes of the
+            // account:
             //
             DataSourceMailbox? currentMailbox = null;
             var isPaused = false;
-            var result = await this.LeaseAsync(mailboxId, () => currentMailbox = findMailbox(), GetRemainingTime(), BeginWriting, signInAsync, lease => changeAsync(new(lease, currentMailbox!.Value, indexStore, pauses, this.ChangeShare)), stopToken);
+            var result = await this.LeaseAsync(mailboxId, () => currentMailbox = findMailbox(), GetRemainingTime(waitLimit, stopwatch), BeginWritingAsync, signInAsync, lease => changeAsync(new(lease, currentMailbox!.Value, settingsManager.GetMailAccount(currentMailbox.Value), indexStore, pauses, this.ChangeShare)), stopToken);
             if (!isPaused)
                 return result;
 
             continue;
 
-            IDisposable? BeginWriting()
+            async Task<IDisposable?> BeginWritingAsync()
             {
-                var writer = pauses.TryBeginWriting();
-                isPaused = writer is null;
-                return writer;
+                var claim = new MailboxClaim();
+                var isComplete = false;
+                try
+                {
+                    if (keepsAccountBusy && findMailbox() is { } mailbox)
+                        foreach (var otherMailboxId in settingsManager.GetMailAccount(mailbox).OtherMailboxIds)
+                        {
+                            if (await this.connectionGates.EnterAsync(otherMailboxId, GetRemainingTime(waitLimit, stopwatch), stopToken) is not { } pass)
+                                return null;
+
+                            claim.Add(pass);
+                        }
+
+                    if (pauses.TryBeginWriting() is not { } writer)
+                    {
+                        isPaused = true;
+                        return null;
+                    }
+
+                    claim.Add(writer);
+                    isComplete = true;
+                    return claim;
+                }
+                finally
+                {
+                    if (!isComplete)
+                        claim.Dispose();
+                }
             }
         }
+    }
 
-        TimeSpan GetRemainingTime()
-        {
-            if (waitLimit == Timeout.InfiniteTimeSpan)
-                return waitLimit;
+    private static TimeSpan GetRemainingTime(TimeSpan waitLimit, Stopwatch stopwatch)
+    {
+        if (waitLimit == Timeout.InfiniteTimeSpan)
+            return waitLimit;
 
-            var remainingTime = waitLimit - stopwatch.Elapsed;
-            return remainingTime > TimeSpan.Zero ? remainingTime : TimeSpan.Zero;
-        }
+        var remainingTime = waitLimit - stopwatch.Elapsed;
+        return remainingTime > TimeSpan.Zero ? remainingTime : TimeSpan.Zero;
     }
 
     /// <summary>
     /// Lets somebody outside a sync work with the connection of a mailbox. Nobody but the given function signs in, and it is asked once at most.
     /// </summary>
     /// <remarks>
-    /// Whoever writes to the index passes beginWriting, cf. IndexingPauses.TryBeginWriting. It is asked
-    /// once the connection is free. When it returns null, nothing else happens, and the status is BUSY.
+    /// Whoever writes to the index passes beginWritingAsync, cf. IndexingPauses.TryBeginWriting. It is asked
+    /// once the connection is free, and may still wait for others then. When it returns null, nothing else
+    /// happens, and the status is BUSY.
     /// </remarks>
-    internal async Task<MailboxLeaseResult<T>> LeaseAsync<T>(string mailboxId, Func<DataSourceMailbox?> findMailbox, TimeSpan waitLimit, Func<IDisposable?>? beginWriting, Func<DataSourceMailbox, CancellationToken, Task<MailboxSignInResult>> signInAsync, Func<MailboxLease, Task<T>> useAsync, CancellationToken stopToken)
+    internal async Task<MailboxLeaseResult<T>> LeaseAsync<T>(string mailboxId, Func<DataSourceMailbox?> findMailbox, TimeSpan waitLimit, Func<Task<IDisposable?>>? beginWritingAsync, Func<DataSourceMailbox, CancellationToken, Task<MailboxSignInResult>> signInAsync, Func<MailboxLease, Task<T>> useAsync, CancellationToken stopToken)
     {
         using var pass = await this.connectionGates.EnterAsync(mailboxId, waitLimit, stopToken);
         if (pass is null)
             return new(MailboxLeaseStatus.BUSY);
 
-        using var writer = beginWriting?.Invoke();
-        if (beginWriting is not null && writer is null)
+        using var writer = beginWritingAsync is null ? null : await beginWritingAsync();
+        if (beginWritingAsync is not null && writer is null)
             return new(MailboxLeaseStatus.BUSY);
 
         //
@@ -253,5 +328,25 @@ internal sealed partial class MailboxIndexer
         // Not awaited: whoever deletes the mailbox need not wait for the server.
         if (this.activeLeases.TryGetValue(mailboxId, out var endSource))
             _ = endSource.CancelAsync();
+    }
+
+    /// <summary>
+    /// Everything which a change keeps others from, until it is disposed of.
+    /// </summary>
+    private sealed class MailboxClaim : IDisposable
+    {
+        private readonly Stack<IDisposable> parts = new();
+
+        /// <summary>
+        /// Adds something which has to be given back with the rest.
+        /// </summary>
+        /// <param name="part">What to dispose of in the end.</param>
+        public void Add(IDisposable part) => this.parts.Push(part);
+
+        public void Dispose()
+        {
+            while (this.parts.TryPop(out var part))
+                part.Dispose();
+        }
     }
 }

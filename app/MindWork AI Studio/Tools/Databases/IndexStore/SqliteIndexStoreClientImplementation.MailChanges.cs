@@ -1,3 +1,5 @@
+using AIStudio.Tools.Mail;
+
 using Microsoft.EntityFrameworkCore;
 
 namespace AIStudio.Tools.Databases.IndexStore;
@@ -82,6 +84,34 @@ public sealed partial class SqliteIndexStoreClientImplementation
                 location.FolderId = targetFolderId;
                 location.Uid = newUids[location.Uid];
             }
+
+            await context.SaveChangesAsync(token);
+            context.ChangeTracker.Clear();
+        }
+
+        await transaction.CommitAsync(token);
+    }
+
+    public override async Task RenameMailFolderAsync(IReadOnlyCollection<string> dataSourceIds, MailFolderRename rename, CancellationToken token)
+    {
+        await using var context = this.CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync(token);
+
+        foreach (var dataSourceId in dataSourceIds.Distinct(StringComparer.Ordinal))
+        {
+            var folders = await context.MailFolders.Where(folder => folder.DataSourceId == dataSourceId).ToListAsync(token);
+            var renamedFolders = folders.Where(folder => rename.Affects(folder.Path)).ToList();
+            var newPaths = renamedFolders.Select(folder => rename.GetNewPath(folder.Path)).ToHashSet(StringComparer.Ordinal);
+
+            // The server never has two folders of the same path, and neither does the index:
+            foreach (var goneFolder in folders.Except(renamedFolders).Where(folder => newPaths.Contains(folder.Path)))
+            {
+                await DropMailLocationsAsync(context, context.MailLocations.Where(location => location.FolderId == goneFolder.Id), token);
+                await context.MailFolders.Where(folder => folder.Id == goneFolder.Id).ExecuteDeleteAsync(token);
+            }
+
+            foreach (var folder in renamedFolders)
+                folder.Path = rename.GetNewPath(folder.Path);
 
             await context.SaveChangesAsync(token);
             context.ChangeTracker.Clear();

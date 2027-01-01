@@ -51,6 +51,7 @@ internal sealed class ProvenanceStoreDbContext(DbContextOptions<ProvenanceStoreD
             entity.Property(change => change.SetSeen).HasColumnName("set_seen");
             entity.Property(change => change.SetFlagged).HasColumnName("set_flagged");
             entity.Property(change => change.TargetFolderPath).HasColumnName("target_folder_path");
+            entity.Property(change => change.IsDeletion).HasColumnName("is_deletion");
             entity.Property(change => change.CreatedAtUtc).HasColumnName("created_at_utc").HasConversion(new IndexStoreDateTimeOffsetConverter()).IsRequired();
             entity.Property(change => change.UndoesChangeId).HasColumnName("undoes_change_id");
 

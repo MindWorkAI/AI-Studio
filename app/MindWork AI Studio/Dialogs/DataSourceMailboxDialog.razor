@@ -288,7 +288,7 @@
                 @T("Folder")
             </MudText>
             <MudJustifiedText Typo="Typo.body1" Class="mb-3">
-                @TA("Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, it changes only those in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder.")
+                @TA("Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, or create and rename folders, it does so only in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder. The mails the AI deletes go into a folder of their own, which you find below.")
             </MudJustifiedText>
             @if (!this.CanChangeSource)
             {
@@ -298,7 +298,7 @@
             }
             @if (this.CanChangeSource && this.ConnectionTestSucceeded)
             {
-                <MailFolderPicker Folders="@this.serverFolders" @bind-SelectedFolder="@this.dataRootFolder" CreateFolder="@this.CreateFolder"/>
+                <MailFolderPicker Folders="@this.serverFolders" @bind-SelectedFolder="@this.dataRootFolder" CanPick="@this.RootFolderRule" CreateFolder="@this.CreateRootFolder"/>
             }
             else
             {
@@ -324,6 +324,46 @@
                 @* Not part of the source: switching it only adds or removes folders, so it stays open once the mails are prepared. *@
                 <MudTextSwitch @bind-Value="@this.dataIncludeSentAndDrafts" Color="Color.Primary" Label="@T("Include sent mails and drafts?")" LabelOn="@T("Yes, also index the sent mails and the drafts")" LabelOff="@T("No, only index the selected folder and its subfolders")"/>
             }
+
+            @* Not part of the source either, so it stays open once the mails are prepared. *@
+            <MudPaper Class="pa-3 mb-6 mt-3 border-dashed border rounded-lg">
+                <MudText Typo="Typo.h6" Class="mb-1">
+                    @T("Folder for deleted mails")
+                </MudText>
+                <MudJustifiedText Typo="Typo.body1" Class="mb-3">
+                    @TA("When you let the AI delete mails, AI Studio moves them into this folder and never removes them for good. So you can undo it in the chat, and you decide yourself when to empty the folder. AI Studio does not index this folder and its subfolders, so the AI no longer finds the mails in there. You can choose the trash as well, but many mail servers empty it on their own after some time.")
+                </MudJustifiedText>
+                @if (this.ConnectionTestSucceeded)
+                {
+                    <MailFolderPicker Folders="@this.serverFolders" @bind-SelectedFolder="@this.dataDeletionFolder" NoFolderText="@this.NoDeletionFolderText" CanPick="@this.DeletionFolderRule" CreateFolder="@(this.NeedsDeletionFolder ? null : this.CreateDeletionFolder)"/>
+                }
+                else
+                {
+                    <MudTextField
+                        T="string"
+                        Text="@this.DeletionFolderText"
+                        Label="@T("Selected folder")"
+                        ReadOnly="@true"
+                        HelperText="@TA("Test the connection to select another folder.")"
+                        Adornment="Adornment.Start"
+                        AdornmentIcon="@AppIcons.FOLDER"
+                        Variant="Variant.Outlined"/>
+                }
+                @if (this.DeletionFolderIssue is { Length: > 0 } deletionFolderIssue)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="@true" Class="mt-3">
+                        <MudJustifiedText Typo="Typo.body2">
+                            @deletionFolderIssue
+                        </MudJustifiedText>
+                    </MudAlert>
+                }
+                @if (!string.IsNullOrWhiteSpace(this.newDeletionFolderIssue))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="@true" Class="mt-3">
+                        @this.newDeletionFolderIssue
+                    </MudAlert>
+                }
+            </MudPaper>
 
             <MudSelect T="MailboxMaxAge" @bind-Value="@this.dataMaxAge" Text="@this.dataMaxAge.Name" Label="@T("Period")" Class="mb-1 mt-3" OpenIcon="@AppIcons.EXPAND_MORE" AdornmentColor="Color.Info" Adornment="Adornment.Start" AdornmentIcon="@AppIcons.DATE_RANGE">
                 @foreach (var maxAge in ConfigurationSelectDataFactory.GetMailboxMaxAgeData())

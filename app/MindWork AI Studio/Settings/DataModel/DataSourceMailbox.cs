@@ -116,6 +116,16 @@ public record struct DataSourceMailbox: IIndexedDataSource, ISecretId
     public bool IncludeSentAndDrafts { get; set; } = true;
 
     /// <summary>
+    /// The folder into which AI Studio moves the mails the AI deletes.
+    /// </summary>
+    /// <remarks>
+    /// The full path as the server names it, which may lie outside the root folder. Empty, as in a
+    /// mailbox stored before this setting existed, stands for the folder AI Studio creates by itself, see
+    /// MailDeletionFolder. No mailbox of the same account indexes either of them.
+    /// </remarks>
+    public string DeletionFolder { get; set; } = string.Empty;
+
+    /// <summary>
     /// How far back the index reaches. Flagged mails and drafts are indexed regardless of their age.
     /// </summary>
     public MailboxMaxAge MaxAge { get; set; } = MailboxMaxAge.LAST_12_MONTHS;

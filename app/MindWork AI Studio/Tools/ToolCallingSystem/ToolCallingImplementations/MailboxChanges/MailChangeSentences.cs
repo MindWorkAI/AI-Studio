@@ -1,4 +1,5 @@
 using AIStudio.Chat;
+using AIStudio.Tools.Mail;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
@@ -6,7 +7,7 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 
 /// <summary>
-/// Says what a call of Mark Mails or Move Mails is about to do, for the user who confirms it.
+/// Says what a call of Mark Mails, Move Mails, or Delete Mails is about to do, for the user who confirms it.
 /// </summary>
 /// <remarks>
 /// The numbers stand behind a colon rather than within a sentence, so that no language needs a text of its own for a
@@ -45,7 +46,11 @@ internal static class MailChangeSentences
         AddCount(TB("Mails which the AI asked for, but which no longer exist: {0}."), prepared.UnknownMailIds.Count);
         AddCount(TB("Mails which AI Studio cannot find any more afterward, because they are older than the period it searches: {0}."), prepared.Mailboxes.Sum(change => change.Preview.LeavingIndexCount));
 
-        sentences.Add(new(TB("The change can be undone below the answer.")));
+        if (call is { IsDeletion: true, Conditions.NamesFolder: true })
+            sentences.Add(new(TB("Mails which also lie in another folder stay there.")));
+
+        // Many servers empty the trash on their own, and the user may empty any folder:
+        sentences.Add(new(call.IsDeletion ? TB("The mails can be brought back below the answer as long as they lie in the folder for deleted mails.") : TB("The change can be undone below the answer.")));
         if (mayAllowForChat)
             sentences.Add(new(TB("Allowing this for the whole chat covers every later change of this kind, even of many mails at once.")));
 
@@ -61,6 +66,13 @@ internal static class MailChangeSentences
     private static IEnumerable<ToolCallSentence> DescribeAction(MailChangeCall call, IReadOnlyList<PreparedMailboxChange> changes)
     {
         var mailboxes = changes.Select(change => change.Mailbox).ToList();
+        if (call.IsDeletion)
+        {
+            yield return new(TB("The AI wants to delete mails of the mailbox '{0}'."), [MailCallSentences.Mailboxes(mailboxes)]);
+            yield return new(TB("AI Studio moves the mails into the folder '{0}' and removes none of them for good."), [ToolCallValue.Of(MailDeletionFolder.GetName(mailboxes[0]))]);
+            yield break;
+        }
+
         if (changes[0].Request.Action is { TargetFolderPath: { } targetFolderPath })
         {
             yield return new(TB("The AI wants to move mails of the mailbox '{0}' into the folder '{1}'."), [MailCallSentences.Mailboxes(mailboxes), ToolCallValue.Of(targetFolderPath)]);

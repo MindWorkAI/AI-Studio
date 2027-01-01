@@ -242,6 +242,9 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolCollection, MailboxToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, MarkMailsTool>();
         builder.Services.AddSingleton<IToolImplementation, MoveMailsTool>();
+        builder.Services.AddSingleton<IToolImplementation, DeleteMailsTool>();
+        builder.Services.AddSingleton<IToolImplementation, CreateMailFolderTool>();
+        builder.Services.AddSingleton<IToolImplementation, RenameMailFolderTool>();
         builder.Services.AddSingleton<IToolCollection, MailboxChangeToolCollection>();
         builder.Services.AddSingleton<MathComputationService>();
         builder.Services.AddSingleton<IToolImplementation, CalculateTool>();
@@ -322,6 +325,7 @@ internal sealed class Program
         builder.Services.AddSingleton<DataSourceLocalRetrievalService>();
         builder.Services.AddSingleton<MailboxRetrievalService>();
         builder.Services.AddSingleton<MailboxChangeService>();
+        builder.Services.AddSingleton<MailboxFolderService>();
         builder.Services.AddSingleton<MailMarkingReader>();
         builder.Services.AddSingleton<MailWebImages>();
         builder.Services.AddSingleton<DirectChatService>();

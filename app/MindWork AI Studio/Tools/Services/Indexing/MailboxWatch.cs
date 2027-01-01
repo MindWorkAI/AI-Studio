@@ -417,8 +417,8 @@ internal sealed class MailboxWatch(string mailboxId, MailboxWatchTimings timings
 
     private static async Task<MailFolderComparison> CompareAllFoldersAsync(WatchSession current, MailboxBaseline baseline, CancellationToken stopToken)
     {
-        var mailbox = current.Watched.Mailbox;
-        var folders = MailFolderSelection.Select(await current.Connector.GetFoldersAsync(true, CancellationToken.None), mailbox.RootFolder, mailbox.IncludeSentAndDrafts).Folders;
+        // As the run picked them which left the baseline. Other settings are a matter of the next run:
+        var folders = baseline.Scope.SelectFolders(await current.Connector.GetFoldersAsync(true, CancellationToken.None)).Folders;
 
         // A folder which was deleted, renamed, or moved to the trash:
         if (baseline.Folders.Keys.Except(folders.Select(folder => folder.FullName), StringComparer.Ordinal).Any())

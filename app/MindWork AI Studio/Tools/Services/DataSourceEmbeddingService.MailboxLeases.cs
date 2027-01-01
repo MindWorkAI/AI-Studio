@@ -1,4 +1,5 @@
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Databases.IndexStore;
 using AIStudio.Tools.Services.Indexing;
 
 namespace AIStudio.Tools.Services;
@@ -54,7 +55,14 @@ public sealed partial class DataSourceEmbeddingService : IMailboxAccess
     }
 
     /// <inheritdoc/>
-    public async Task<MailboxLeaseResult<T>> ChangeMailboxAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken)
+    public Task<MailboxLeaseResult<T>> ChangeMailboxAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken) =>
+        this.ChangeMailboxAsync(mailboxId, indexStore => this.MailboxIndexer.ChangeAsync(indexStore, mailboxId, () => this.FindMailbox(mailboxId), waitLimit, this.pauses, changeAsync, stopToken), stopToken);
+
+    /// <inheritdoc/>
+    public Task<MailboxLeaseResult<T>> ChangeAccountAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken) =>
+        this.ChangeMailboxAsync(mailboxId, indexStore => this.MailboxIndexer.ChangeAccountAsync(indexStore, mailboxId, () => this.FindMailbox(mailboxId), waitLimit, this.pauses, changeAsync, stopToken), stopToken);
+
+    private async Task<MailboxLeaseResult<T>> ChangeMailboxAsync<T>(string mailboxId, Func<IndexStoreClient, Task<MailboxLeaseResult<T>>> changeAsync, CancellationToken stopToken)
     {
         if (this.FindMailbox(mailboxId) is null)
             return new(MailboxLeaseStatus.NOT_AVAILABLE);
@@ -64,7 +72,7 @@ public sealed partial class DataSourceEmbeddingService : IMailboxAccess
         if (!indexStore.IsAvailable)
             return new(MailboxLeaseStatus.NOT_AVAILABLE);
 
-        var result = await this.MailboxIndexer.ChangeAsync(indexStore, mailboxId, () => this.FindMailbox(mailboxId), waitLimit, this.pauses, changeAsync, stopToken);
+        var result = await changeAsync(indexStore);
         if (result.Status is MailboxLeaseStatus.SIGN_IN_REFUSED)
             await this.ShowRefusedSignInAsync(mailboxId);
 

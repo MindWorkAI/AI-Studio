@@ -15459,6 +15459,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T1414807573::INFORM
 -- The server did not create the folder. Perhaps a folder of this name exists already.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T1423901762"] = "The server did not create the folder. Perhaps a folder of this name exists already."
 
+-- Folder for deleted mails
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T1450923807"] = "Folder for deleted mails"
+
 -- Index the text of attachments?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T1562941895"] = "Index the text of attachments?"
 
@@ -15531,6 +15534,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2267317284"] = "Pe
 -- Required provider confidence level
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T236253137"] = "Required provider confidence level"
 
+-- Folder of AI Studio: {0}
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2379097546"] = "Folder of AI Studio: {0}"
+
 -- Please enter a token limit of at least 1.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2406580478"] = "Please enter a token limit of at least 1."
 
@@ -15575,6 +15581,18 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2646845972"] = "Ad
 
 -- Test connection & load folders
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2693079334"] = "Test connection & load folders"
+
+-- When you let the AI delete mails, AI Studio moves them into this folder and never removes them for good. So you can undo it in the chat, and you decide yourself when to empty the folder. AI Studio does not index this folder and its subfolders, so the AI no longer finds the mails in there. You can choose the trash as well, but many mail servers empty it on their own after some time.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2705374208"] = "When you let the AI delete mails, AI Studio moves them into this folder and never removes them for good. So you can undo it in the chat, and you decide yourself when to empty the folder. AI Studio does not index this folder and its subfolders, so the AI no longer finds the mails in there. You can choose the trash as well, but many mail servers empty it on their own after some time."
+
+-- When you let the AI delete mails, AI Studio moves them into this folder and never removes them for good. So you can undo it in the chat, and you decide yourself when to empty the folder. AI Studio does not index this folder and its subfolders, so the AI no longer finds the mails in there. You can choose the trash as well, but many mail servers empty it on their own after some time.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2705374208::INFORMAL"] = "When you let the AI delete mails, AI Studio moves them into this folder and never removes them for good. So you can undo it in the chat, and you decide yourself when to empty the folder. AI Studio does not index this folder and its subfolders, so the AI no longer finds the mails in there. You can choose the trash as well, but many mail servers empty it on their own after some time."
+
+-- The selected folder '{0}' cannot take the deleted mails, e.g., because AI Studio indexes it. Please select another one. Until then, the AI cannot delete mails.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2733691973"] = "The selected folder '{0}' cannot take the deleted mails, e.g., because AI Studio indexes it. Please select another one. Until then, the AI cannot delete mails."
+
+-- The selected folder '{0}' cannot take the deleted mails, e.g., because AI Studio indexes it. Please select another one. Until then, the AI cannot delete mails.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2733691973::INFORMAL"] = "The selected folder '{0}' cannot take the deleted mails, e.g., because AI Studio indexes it. Please select another one. Until then, the AI cannot delete mails."
 
 -- Connection successful.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T279774933"] = "Connection successful."
@@ -15621,6 +15639,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3041774829::INFORM
 -- Instructions of {0}
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3068867667"] = "Instructions of {0}"
 
+-- No folder selected yet
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3165784545"] = "No folder selected yet"
+
 -- No, only list the names of attachments
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3184334998"] = "No, only list the names of attachments"
 
@@ -15641,12 +15662,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3242265813"] = "Pl
 
 -- Please enter 0 or a positive overlap length.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3242265813::INFORMAL"] = "Please enter 0 or a positive overlap length."
-
--- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, it changes only those in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3328225830"] = "Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, it changes only those in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder."
-
--- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, it changes only those in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3328225830::INFORMAL"] = "Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, it changes only those in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder."
 
 -- Include sent mails and drafts?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3344811555"] = "Include sent mails and drafts?"
@@ -15672,8 +15687,20 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3611739483"] = "En
 -- Port
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3804576966"] = "Port"
 
+-- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, or create and rename folders, it does so only in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder. The mails the AI deletes go into a folder of their own, which you find below.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T4034191458"] = "Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, or create and rename folders, it does so only in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder. The mails the AI deletes go into a folder of their own, which you find below."
+
+-- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, or create and rename folders, it does so only in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder. The mails the AI deletes go into a folder of their own, which you find below.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T4034191458::INFORMAL"] = "Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, or create and rename folders, it does so only in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder. The mails the AI deletes go into a folder of their own, which you find below."
+
 -- Test again with {0}
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T4041320769"] = "Test again with {0}"
+
+-- The selected folder '{0}' is no longer there. Please select another one. Until then, the AI cannot delete mails.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T4046752182"] = "The selected folder '{0}' is no longer there. Please select another one. Until then, the AI cannot delete mails."
+
+-- The selected folder '{0}' is no longer there. Please select another one. Until then, the AI cannot delete mails.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T4046752182::INFORMAL"] = "The selected folder '{0}' is no longer there. Please select another one. Until then, the AI cannot delete mails."
 
 -- Not tested yet.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T417002657"] = "Not tested yet."
@@ -15707,6 +15734,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T676827166::INFORMA
 
 -- AI Studio indexes the newest mails first. Flagged mails and drafts are always indexed, however old they are.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T739381248"] = "AI Studio indexes the newest mails first. Flagged mails and drafts are always indexed, however old they are."
+
+-- Your mail server has a folder which shows all mails. A deleted mail would still turn up there, and the AI would find it again, unless it lies in the trash. So the AI cannot delete mails until you select the trash here. Mind that your mail server may empty the trash on its own after some time.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T747722110"] = "Your mail server has a folder which shows all mails. A deleted mail would still turn up there, and the AI would find it again, unless it lies in the trash. So the AI cannot delete mails until you select the trash here. Mind that your mail server may empty the trash on its own after some time."
+
+-- Your mail server has a folder which shows all mails. A deleted mail would still turn up there, and the AI would find it again, unless it lies in the trash. So the AI cannot delete mails until you select the trash here. Mind that your mail server may empty the trash on its own after some time.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T747722110::INFORMAL"] = "Your mail server has a folder which shows all mails. A deleted mail would still turn up there, and the AI would find it again, unless it lies in the trash. So the AI cannot delete mails until you select the trash here. Mind that your mail server may empty the trash on its own after some time."
 
 -- Password
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T750979128"] = "Password"
@@ -27003,11 +27036,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T59210871::
 -- The data source '{0}' was left out of the answer because searching it failed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T934856625"] = "The data source '{0}' was left out of the answer because searching it failed."
 
+-- The folder for deleted mails cannot take them, e.g., because AI Studio indexes it. The settings of the mailbox can name another one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1132385591"] = "The folder for deleted mails cannot take them, e.g., because AI Studio indexes it. The settings of the mailbox can name another one."
+
 -- Marked as read, and the flag removed
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1163108153"] = "Marked as read, and the flag removed"
 
 -- Changing the mails back was stopped.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1235832558"] = "Changing the mails back was stopped."
+
+-- The mail server does not allow this name for a folder, e.g., because it contains the character which separates the folders of a path.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1393351986"] = "The mail server does not allow this name for a folder, e.g., because it contains the character which separates the folders of a path."
 
 -- The password of the mailbox could not be read from the operating system.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1402776547"] = "The password of the mailbox could not be read from the operating system."
@@ -27024,11 +27063,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::
 -- Waiting for the mailbox, which is in use, e.g., for an update of its index.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1609480385"] = "Waiting for the mailbox, which is in use, e.g., for an update of its index."
 
+-- The folder for deleted mails no longer exists on the mail server. The settings of the mailbox can name another one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1674851142"] = "The folder for deleted mails no longer exists on the mail server. The settings of the mailbox can name another one."
+
 -- Changed back: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1906563294"] = "Changed back: {0}"
 
 -- Marked as unread, and the flag removed
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1927437878"] = "Marked as unread, and the flag removed"
+
+-- The folder no longer exists on the mail server, or AI Studio may not change anything there.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1961433677"] = "The folder no longer exists on the mail server, or AI Studio may not change anything there."
 
 -- Flag removed
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1968779371"] = "Flag removed"
@@ -27072,6 +27117,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::
 -- The mailbox was in use for too long, e.g., for an update of its index or for a backup.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3270956873"] = "The mailbox was in use for too long, e.g., for an update of its index or for a backup."
 
+-- There is already a folder with this name in the same place.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3317397700"] = "There is already a folder with this name in the same place."
+
 -- The mailbox is no longer configured.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3535173590"] = "The mailbox is no longer configured."
 
@@ -27090,14 +27138,26 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::
 -- Changing mails: {0} of {1}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3835202808"] = "Changing mails: {0} of {1}"
 
+-- The connection to the mail server broke, so it is unclear whether the mail server changed the folder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T4074316069"] = "The connection to the mail server broke, so it is unclear whether the mail server changed the folder."
+
 -- Marked as unread
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T4084063738"] = "Marked as unread"
 
 -- Unclear, since the connection broke: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T4104508467"] = "Unclear, since the connection broke: {0}"
 
+-- This folder keeps its name, since the mail server or the settings of a mailbox rely on it or on a folder inside it. Examples are the inbox, the folder for sent mails, and the trash.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T414024484"] = "This folder keeps its name, since the mail server or the settings of a mailbox rely on it or on a folder inside it. Examples are the inbox, the folder for sent mails, and the trash."
+
+-- The mail server has a folder which shows all mails, so the mails which the AI deletes have to go into the trash. The settings of the mailbox do not name the trash yet.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T4166450814"] = "The mail server has a folder which shows all mails, so the mails which the AI deletes have to go into the trash. The settings of the mailbox do not name the trash yet."
+
 -- Mailbox: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T4190382125"] = "Mailbox: {0}"
+
+-- This name is reserved, since the settings of a mailbox rely on a folder with this name, e.g., for the mails which the AI deletes.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T429532449"] = "This name is reserved, since the settings of a mailbox rely on a folder with this name, e.g., for the mails which the AI deletes."
 
 -- Should AI Studio move these mails back into the folders they came from?
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T61403960"] = "Should AI Studio move these mails back into the folders they came from?"
@@ -27116,6 +27176,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::
 
 -- Marked as read and flagged
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T883248910"] = "Marked as read and flagged"
+
+-- Deleted, and kept in the folder '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T964056499"] = "Deleted, and kept in the folder '{0}'"
+
+-- The mail server did not change the folders, e.g., because the user may not do so in this place.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T991851159"] = "The mail server did not change the folders, e.g., because the user may not do so in this place."
 
 -- The configured transcription provider could not be created.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MEDIATRANSCRIPTIONSERVICE::T1235984176"] = "The configured transcription provider could not be created."
@@ -29118,11 +29184,29 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Write File
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::WRITEFILETOOL::T3452951298"] = "Write File"
 
--- Lets the AI mark mails in your mailboxes as read or flagged, and move them into other folders. You confirm the changes and can undo each of them below the answer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T3345417627"] = "Lets the AI mark mails in your mailboxes as read or flagged, and move them into other folders. You confirm the changes and can undo each of them below the answer."
+-- Create Mail Folder
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::CREATEMAILFOLDERTOOL::T101187684"] = "Create Mail Folder"
 
--- Lets the AI mark mails in your mailboxes as read or flagged, and move them into other folders. You confirm the changes and can undo each of them below the answer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T3345417627::INFORMAL"] = "Lets the AI mark mails in your mailboxes as read or flagged, and move them into other folders. You confirm the changes and can undo each of them below the answer."
+-- Lets the AI create folders in your mailboxes, e.g., to sort mails into them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::CREATEMAILFOLDERTOOL::T3922507624"] = "Lets the AI create folders in your mailboxes, e.g., to sort mails into them."
+
+-- Lets the AI create folders in your mailboxes, e.g., to sort mails into them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::CREATEMAILFOLDERTOOL::T3922507624::INFORMAL"] = "Lets the AI create folders in your mailboxes, e.g., to sort mails into them."
+
+-- Delete Mails
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::DELETEMAILSTOOL::T2846342794"] = "Delete Mails"
+
+-- Lets the AI delete mails. AI Studio moves them into a folder for deleted mails, which you choose in the settings of the mailbox, and never removes them for good.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::DELETEMAILSTOOL::T3457322104"] = "Lets the AI delete mails. AI Studio moves them into a folder for deleted mails, which you choose in the settings of the mailbox, and never removes them for good."
+
+-- Lets the AI delete mails. AI Studio moves them into a folder for deleted mails, which you choose in the settings of the mailbox, and never removes them for good.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::DELETEMAILSTOOL::T3457322104::INFORMAL"] = "Lets the AI delete mails. AI Studio moves them into a folder for deleted mails, which you choose in the settings of the mailbox, and never removes them for good."
+
+-- Lets the AI mark mails in your mailboxes as read or flagged, move them into other folders, and delete them. The AI can also create and rename folders. You confirm the changes. What happened to your mails can be undone below the answer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T1082772922"] = "Lets the AI mark mails in your mailboxes as read or flagged, move them into other folders, and delete them. The AI can also create and rename folders. You confirm the changes. What happened to your mails can be undone below the answer."
+
+-- Lets the AI mark mails in your mailboxes as read or flagged, move them into other folders, and delete them. The AI can also create and rename folders. You confirm the changes. What happened to your mails can be undone below the answer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T1082772922::INFORMAL"] = "Lets the AI mark mails in your mailboxes as read or flagged, move them into other folders, and delete them. The AI can also create and rename folders. You confirm the changes. What happened to your mails can be undone below the answer."
 
 -- Change Mailboxes
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T3902468053"] = "Change Mailboxes"
@@ -29142,6 +29226,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- No mailbox can be changed in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T3238021146"] = "No mailbox can be changed in this chat right now."
 
+-- Mails get deleted only after a confirmation, so nothing changed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T3764131753"] = "Mails get deleted only after a confirmation, so nothing changed."
+
 -- No mail in the index of AI Studio meets these conditions, so nothing changed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T3940352270"] = "No mail in the index of AI Studio meets these conditions, so nothing changed."
 
@@ -29160,8 +29247,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Mails which AI Studio cannot find any more afterward, because they are older than the period it searches: {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T1512688005"] = "Mails which AI Studio cannot find any more afterward, because they are older than the period it searches: {0}."
 
+-- AI Studio moves the mails into the folder '{0}' and removes none of them for good.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T1847782980"] = "AI Studio moves the mails into the folder '{0}' and removes none of them for good."
+
 -- Number of mails which change: {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2179199366"] = "Number of mails which change: {0}."
+
+-- Mails which also lie in another folder stay there.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2460679256"] = "Mails which also lie in another folder stay there."
+
+-- The mails can be brought back below the answer as long as they lie in the folder for deleted mails.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2710629255"] = "The mails can be brought back below the answer as long as they lie in the folder for deleted mails."
 
 -- The AI wants to move mails of the mailbox '{0}' into the folder '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2750777523"] = "The AI wants to move mails of the mailbox '{0}' into the folder '{1}'."
@@ -29174,6 +29270,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Mails outside the folder in which AI Studio may change mails, so that they stay as they are: {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T295919218"] = "Mails outside the folder in which AI Studio may change mails, so that they stay as they are: {0}."
+
+-- The AI wants to delete mails of the mailbox '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T3041826927"] = "The AI wants to delete mails of the mailbox '{0}'."
 
 -- The AI wants to mark mails in the mailboxes {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T3077202619"] = "The AI wants to mark mails in the mailboxes {0}."
@@ -29205,6 +29304,48 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Allowing this for the whole chat covers every later change of this kind, even of many mails at once.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T771194531"] = "Allowing this for the whole chat covers every later change of this kind, even of many mails at once."
 
+-- The call was stopped, so nothing changed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERRUNNER::T18033939"] = "The call was stopped, so nothing changed."
+
+-- The index of the mailboxes cannot be read right now, so nobody can tell which folders there are.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERRUNNER::T2110769688"] = "The index of the mailboxes cannot be read right now, so nobody can tell which folders there are."
+
+-- Folders get another name only after a confirmation, so nothing changed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERRUNNER::T3151072855"] = "Folders get another name only after a confirmation, so nothing changed."
+
+-- AI Studio could not find out beforehand which folder this is about, so nothing changed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERRUNNER::T942520365"] = "AI Studio could not find out beforehand which folder this is about, so nothing changed."
+
+-- The new folder goes into the folder '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T1635467969"] = "The new folder goes into the folder '{0}'."
+
+-- There is no undo for this in AI Studio. The folder gets its old name back only when somebody renames it once more.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2086840177"] = "There is no undo for this in AI Studio. The folder gets its old name back only when somebody renames it once more."
+
+-- Allowing this for the whole chat covers every further folder which the AI creates.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2111263399"] = "Allowing this for the whole chat covers every further folder which the AI creates."
+
+-- The new folder goes to the top level of the mailbox.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2463287015"] = "The new folder goes to the top level of the mailbox."
+
+-- The AI wants to rename the folder '{0}' of the mailbox '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2744112340"] = "The AI wants to rename the folder '{0}' of the mailbox '{1}'."
+
+-- The mails and the folders inside it stay there.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2957309849"] = "The mails and the folders inside it stay there."
+
+-- There is no undo for this in AI Studio, but the folder can be deleted in a mail program.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T3052616641"] = "There is no undo for this in AI Studio, but the folder can be deleted in a mail program."
+
+-- Rules of the mail server which sort mails into this folder may fail afterward, because they look for its old name.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T3841675056"] = "Rules of the mail server which sort mails into this folder may fail afterward, because they look for its old name."
+
+-- The AI wants to create the folder '{0}' in the mailbox '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T4212801832"] = "The AI wants to create the folder '{0}' in the mailbox '{1}'."
+
+-- The new name of the folder is '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T979258783"] = "The new name of the folder is '{0}'."
+
 -- Mark Mails
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MARKMAILSTOOL::T2488665468"] = "Mark Mails"
 
@@ -29222,6 +29363,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Lets the AI move mails into another folder of the same mailbox.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MOVEMAILSTOOL::T3907336850::INFORMAL"] = "Lets the AI move mails into another folder of the same mailbox."
+
+-- Lets the AI rename folders in your mailboxes. The folders stay where they are, with all their mails.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::RENAMEMAILFOLDERTOOL::T1575057690"] = "Lets the AI rename folders in your mailboxes. The folders stay where they are, with all their mails."
+
+-- Lets the AI rename folders in your mailboxes. The folders stay where they are, with all their mails.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::RENAMEMAILFOLDERTOOL::T1575057690::INFORMAL"] = "Lets the AI rename folders in your mailboxes. The folders stay where they are, with all their mails."
+
+-- Rename Mail Folder
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::RENAMEMAILFOLDERTOOL::T2676366486"] = "Rename Mail Folder"
 
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "No mailbox can be counted in this chat right now."

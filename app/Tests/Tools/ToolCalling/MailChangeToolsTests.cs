@@ -1,22 +1,18 @@
 using System.Text.Json.Nodes;
 
-using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.Mail;
-using AIStudio.Tools.Services;
+using AIStudio.Tools.Mail;
+using AIStudio.Tools.Services.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
-
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 using static AIStudio.Tests.Tools.ToolCalling.DescribedToolCall;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
 
 /// <summary>
-/// Checks Mark Mails and Move Mails from the confirmation to the undo, at a scripted mail server.
+/// Checks Mark Mails, Move Mails, and Delete Mails from the confirmation to the undo, at a scripted mail server.
 /// </summary>
 /// <remarks>
 /// The user agrees to what the confirmation shows. So nothing else may change afterward, whatever arrives in between,
@@ -24,20 +20,10 @@ namespace AIStudio.Tests.Tools.ToolCalling;
 /// </remarks>
 [TestFixture]
 [NonParallelizable]
-public sealed class MailChangeToolsTests : ToolRegistryTestBase
+public sealed class MailChangeToolsTests : MailboxChangeToolTestBase
 {
     private const string UNREAD_TO_PROJECTS = """{"is_unread":true,"folder":"INBOX","target_folder":"Projekte"}""";
-
-    private readonly List<ToolProgress> progress = [];
-
-    private ToolLog log = null!;
-
-    [SetUp]
-    public void ForgetEarlierCalls()
-    {
-        this.progress.Clear();
-        this.log = new();
-    }
+    private const string UNREAD = """{"is_unread":true}""";
 
     [Test]
     public async Task OnlyTheConfirmedMailsMoveAndTheUserCanTakeThemBack()
@@ -129,8 +115,8 @@ public sealed class MailChangeToolsTests : ToolRegistryTestBase
             Assert.That(content["set_flagged"]!.GetValue<bool>(), Is.True);
             Assert.That(content["mailboxes"]![0]!["changed_mail_count"]!.GetValue<int>(), Is.EqualTo(200));
             Assert.That(content.ContainsKey("unconfirmed_mail_count"), Is.False);
-            Assert.That(this.progress.Select(step => step.Phase), Does.Contain("Changing mails: 90 of 200").And.Contain("Changing mails: 200 of 200"));
-            Assert.That(this.progress.Select(step => step.Share), Is.Ordered);
+            Assert.That(this.Progress.Select(step => step.Phase), Does.Contain("Changing mails: 90 of 200").And.Contain("Changing mails: 200 of 200"));
+            Assert.That(this.Progress.Select(step => step.Share), Is.Ordered);
             Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "How many mails there are tells something about the mailbox as well.");
         }
     }
@@ -344,67 +330,129 @@ public sealed class MailChangeToolsTests : ToolRegistryTestBase
     }
 
     [Test]
-    public async Task TheLogNamesNoFolderAndNoSubject()
+    public async Task OnlyTheConfirmedMailsGetDeletedAndTheUserCanBringThemBack()
     {
-        await using var mailbox = await this.CreateMailboxAsync(mailCount: 2);
-        var tool = this.CreateMoveTool(mailbox);
+        await using var mailbox = await this.CreateMailboxAsync(mailCount: 3);
+        var inboxBefore = mailbox.Sync.Inbox.Mails.Select(mail => mail.Name).ToList();
+        var tool = this.CreateDeleteTool(mailbox);
 
-        await tool.ExecuteAsync(Arguments(UNREAD_TO_PROJECTS), this.RunContext(mailbox, tool, null));
+        var confirmation = await tool.DescribeCallAsync(Arguments(UNREAD), this.DescriptionContext(mailbox));
+        mailbox.Sync.Inbox.Add("late", string.Empty);
+        await mailbox.SyncAsync();
 
-        var lines = string.Join('\n', this.log.Entries.Concat(mailbox.Log.Entries).Select(entry => entry.Message));
-        Assert.That(lines, Does.Contain("Changing mails finished").And.Not.Contain("Projekte").And.Not.Contain("INBOX").And.Not.Contain("mail 0"));
+        var result = await tool.ExecuteAsync(Arguments(UNREAD), this.RunContext(mailbox, tool, confirmation));
+        var content = result.JsonContent!.AsObject();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(mailbox.DeletedMails.Mails.Select(mail => mail.Name), Is.EquivalentTo(new[] { "mail 0", "mail 1", "mail 2" }));
+            Assert.That(content["mailboxes"]![0]!["changed_mail_count"]!.GetValue<int>(), Is.EqualTo(3));
+            Assert.That(content["mailboxes"]![0]!["deletion_folder"]!.GetValue<string>(), Is.EqualTo(MailDeletionFolder.DEFAULT_NAME), "The model can tell the user where to look.");
+            Assert.That(content["unconfirmed_mail_count"]!.GetValue<int>(), Is.EqualTo(1));
+            Assert.That(result.MailboxChangeIds, Has.Count.EqualTo(1));
+            await mailbox.AssertIndexFitsAsync(mailbox.Sync.Inbox, mailbox.Sync.Projects);
+            await mailbox.AssertSyncFindsNothingAsync();
+        }
+
+        var change = (await mailbox.Service.GetChangesAsync(mailbox.ChatId, CancellationToken.None)).Single();
+        await mailbox.Service.UndoAsync(change.Change);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(mailbox.Sync.Inbox.Mails.Select(mail => mail.Name), Is.EquivalentTo(inboxBefore.Append("late")));
+            Assert.That(mailbox.DeletedMails.Mails, Is.Empty);
+            await mailbox.AssertIndexFitsAsync(mailbox.Sync.Inbox, mailbox.Sync.Projects);
+        }
     }
 
-    /// <summary>
-    /// Creates a mailbox which is in the index, and which the tools of this test offer.
-    /// </summary>
-    private async Task<ChangeableMailbox> CreateMailboxAsync(int mailCount = 0, Func<DataSourceMailbox, DataSourceMailbox>? change = null)
+    [Test]
+    public async Task TheConfirmationOfADeletionSaysWhereTheMailsGo([Values] bool namesFolder)
     {
-        var mailbox = await ChangeableMailbox.CreateAsync(mailCount: mailCount);
-        mailbox.Configure(change ?? (settings => settings));
+        await using var mailbox = await this.CreateMailboxAsync(mailCount: 1);
+        mailbox.Sync.Projects.Add("mail 0", string.Empty);
+        await mailbox.SyncAsync();
+
+        var description = await this.CreateDeleteTool(mailbox).DescribeCallAsync(Arguments(namesFolder ? """{"is_unread":true,"folder":"INBOX"}""" : UNREAD), this.DescriptionContext(mailbox));
+
+        IReadOnlyList<string> expected =
+        [
+            "The AI wants to delete mails of the mailbox '[Test mailbox]'.",
+            $"AI Studio moves the mails into the folder '[{MailDeletionFolder.DEFAULT_NAME}]' and removes none of them for good.",
+            "The mails have to be unread.",
+            ..namesFolder ? ["The mails have to lie in the folder '[INBOX]', not in one of its subfolders."] : Array.Empty<string>(),
+            "Number of mails which change: [1].",
+            "These mails: [mail 0].",
+            ..namesFolder ? ["Mails which also lie in another folder stay there."] : Array.Empty<string>(),
+            "The mails can be brought back below the answer as long as they lie in the folder for deleted mails.",
+        ];
+
+        Assert.That(Show(description), Is.EqualTo(string.Join(' ', expected)), "Nobody can allow deleting mails for the whole chat, so the confirmation does not speak of it.");
+    }
+
+    [Test]
+    public async Task TheModelLearnsThatDeletedMailsStillLieElsewhere()
+    {
+        await using var mailbox = await this.CreateMailboxAsync(mailCount: 1);
+        mailbox.Sync.Projects.Add("mail 0", string.Empty);
+        await mailbox.SyncAsync();
+        var tool = this.CreateDeleteTool(mailbox);
+        var arguments = Arguments("""{"is_unread":true,"folder":"INBOX"}""");
+
+        var result = await tool.ExecuteAsync(arguments, this.RunContext(mailbox, tool, await tool.DescribeCallAsync(arguments, this.DescriptionContext(mailbox))));
+
+        Assert.That(Issues(result.JsonContent!["mailboxes"]![0]!), Does.Contain("1 of the deleted mails also lie in another folder of the user, where they stay."));
+    }
+
+    /// <remarks>
+    /// On such a server, every other folder leaves the mails among all mails, where anybody still finds them.
+    /// </remarks>
+    [Test]
+    public async Task NobodyIsAskedToDeleteMailsBeforeTheUserChoseTheTrash()
+    {
+        await using var mailbox = await ChangeableMailbox.CreateAsync(mailCount: 1);
+        mailbox.Sync.Mailbox.AddFolder("Alle Nachrichten", @"\HasNoChildren \All").Add("mail 0", string.Empty);
+        mailbox.Sync.Mailbox.AddFolder("Papierkorb", @"\HasNoChildren \Trash");
         await mailbox.SyncAsync();
         this.Offer(mailbox);
-        return mailbox;
+
+        var refusal = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(this.CreateDeleteTool(mailbox), UNREAD, this.DescriptionContext(mailbox));
+
+        this.SettingsManager.ConfigurationData.Mailboxes.Clear();
+        mailbox.Configure(settings => settings with { DeletionFolder = "Papierkorb" });
+        this.Offer(mailbox);
+        var description = await this.CreateDeleteTool(mailbox).DescribeCallAsync(Arguments(UNREAD), this.DescriptionContext(mailbox));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refusal, Is.EqualTo(MailboxChangeTexts.DescribeFailure(MailboxChangeStatus.DELETION_FOLDER_NOT_CHOSEN)));
+            Assert.That(Show(description), Does.Contain("into the folder '[Papierkorb]'"));
+        }
     }
 
-    private void Offer(ChangeableMailbox mailbox)
+    [Test]
+    public async Task WithoutAConfirmationNothingGetsDeleted()
     {
-        mailbox.Configure(settings => settings with { ConfidenceLevel = ConfidenceLevel.MEDIUM });
-        var data = this.SettingsManager.ConfigurationData;
-        data.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_RAG_2024);
-        data.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_MAILBOXES_2026);
-        data.EmbeddingProviders.Add(MailboxSync.EmbeddingProvider);
-        data.Mailboxes.Add(mailbox.Sync.Configured!.Value);
+        await using var mailbox = await this.CreateMailboxAsync(mailCount: 1);
+        var tool = this.CreateDeleteTool(mailbox);
+
+        var refusal = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await tool.ExecuteAsync(Arguments(UNREAD), this.RunContext(mailbox, tool, null)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refusal!.Message, Does.Contain("deleted only after a confirmation"));
+            Assert.That(mailbox.Sync.Inbox.Mails, Has.Count.EqualTo(3));
+        }
     }
 
-    private MarkMailsTool CreateMarkTool(ChangeableMailbox mailbox) => new(this.SettingsManager, this.CreateRetrievalService(), mailbox.Service, this.log);
-
-    private MoveMailsTool CreateMoveTool(ChangeableMailbox mailbox) => new(this.SettingsManager, this.CreateRetrievalService(), mailbox.Service, this.log);
-
-    // Finding the mailboxes a provider may read needs none of its other services:
-    private MailboxRetrievalService CreateRetrievalService() => new(this.SettingsManager, null!, null!, NullLogger<MailboxRetrievalService>.Instance);
-
-    private ToolCallDescriptionContext DescriptionContext(ChangeableMailbox mailbox, ConfidenceLevel confidence = ConfidenceLevel.HIGH) =>
-        Context(chatThread: new ChatThread { ChatId = mailbox.ChatId }, confidence: confidence, settingsManager: this.SettingsManager);
-
-    /// <param name="mailbox">The mailbox.</param>
-    /// <param name="tool">The tool.</param>
-    /// <param name="confirmation">What the user agreed to, or null when nobody asked.</param>
-    private ToolExecutionContext RunContext(ChangeableMailbox mailbox, IToolImplementation tool, ToolCallDescription? confirmation) => new()
+    [Test]
+    public async Task TheLogNamesNoFolderAndNoSubject([Values] bool deletes)
     {
-        Definition = tool.GetDefinition(),
-        ChatThread = new ChatThread { ChatId = mailbox.ChatId },
-        Provider = new NoProvider(),
-        ProviderConfidence = ConfidenceLevel.HIGH,
-        SettingsManager = this.SettingsManager,
-        SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal),
-        ConfirmedCall = confirmation is null ? null : new ProposedToolCall("{}", ToolApprovalRequirement.ALWAYS, confirmation, null),
-        ReportProgress = this.progress.Add,
-    };
+        await using var mailbox = await this.CreateMailboxAsync(mailCount: 2);
+        IToolImplementation tool = deletes ? this.CreateDeleteTool(mailbox) : this.CreateMoveTool(mailbox);
+        var arguments = Arguments(deletes ? UNREAD : UNREAD_TO_PROJECTS);
 
-    private static IEnumerable<string> Issues(JsonNode mailbox) => mailbox["issues"]!.AsArray().Select(issue => issue!.GetValue<string>());
+        await tool.ExecuteAsync(arguments, this.RunContext(mailbox, tool, await tool.DescribeCallAsync(arguments, this.DescriptionContext(mailbox))));
+
+        var lines = string.Join('\n', this.Log.Entries.Concat(mailbox.Log.Entries).Select(entry => entry.Message));
+        Assert.That(lines, Does.Contain("Changing mails finished").And.Not.Contain("Projekte").And.Not.Contain("INBOX").And.Not.Contain("mail 0").And.Not.Contain(MailDeletionFolder.DEFAULT_NAME));
+    }
 
     private static int CountValues(ToolCallDescription? description, string template) => ToolCallSentenceTemplate.Render([description!.Sentences.Single(sentence => sentence.Template == template)]).Count(part => part.IsValue);
-
-    private sealed class ToolLog : LogRecorder, ILogger<MarkMailsTool>, ILogger<MoveMailsTool>;
 }

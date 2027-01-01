@@ -418,7 +418,7 @@ public sealed class ProvenanceStoreTests
             Assert.That(lines["Mails"], Is.EqualTo("1"));
             Assert.That(lines, Does.Not.ContainKey("Passages of data sources and files"), "A kind no chat received would only say zero.");
             Assert.That(lines["Journal mode"], Is.EqualTo("WAL"));
-            Assert.That(lines["Schema version"], Does.StartWith("20261231000000_MailboxChanges"));
+            Assert.That(lines["Schema version"], Does.StartWith("20270101000000_MailboxDeletions"));
         }
     }
 

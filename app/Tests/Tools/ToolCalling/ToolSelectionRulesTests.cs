@@ -112,7 +112,15 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
             Assert.That(registry.NormalizeSelection([MAILBOX_CHANGES]), Is.EquivalentTo(new[] { MAILBOX_CHANGES, MAILBOXES }), "Without a search, the model knows no mail it could change.");
             Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.MOVE_MAILS_TOOL_ID), Does.Contain(SEARCH_MAILS).And.Contain(LIST_MAIL_FOLDERS), "A user names a folder by its last part, and moving needs its full path.");
             Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.MARK_MAILS_TOOL_ID), Does.Contain(SEARCH_MAILS).And.Not.Contain(LIST_MAIL_FOLDERS));
+            Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.DELETE_MAILS_TOOL_ID), Does.Contain(SEARCH_MAILS).And.Not.Contain(LIST_MAIL_FOLDERS), "The settings of the mailbox say where deleted mails go.");
         }
+    }
+
+    [TestCase(ToolSelectionRules.CREATE_MAIL_FOLDER_TOOL_ID)]
+    [TestCase(ToolSelectionRules.RENAME_MAIL_FOLDER_TOOL_ID)]
+    public void ChangingFoldersBringsTheToolAlongWhichFindsThem(string toolId)
+    {
+        Assert.That(ToolSelectionRules.GetToolsLoadedAlong(toolId), Is.EqualTo(new[] { LIST_MAIL_FOLDERS }), "Without the list, the model knows no folder, while it needs no mail.");
     }
 
     [TestCase(READ_WEB_PAGE)]
@@ -303,5 +311,8 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         new TestTool(Definition(COUNT_MAILS)),
         new TestTool(Definition(LIST_MAIL_FOLDERS)),
         new TestTool(Definition(ToolSelectionRules.MARK_MAILS_TOOL_ID)),
-        new TestTool(Definition(ToolSelectionRules.MOVE_MAILS_TOOL_ID)));
+        new TestTool(Definition(ToolSelectionRules.MOVE_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.DELETE_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.CREATE_MAIL_FOLDER_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.RENAME_MAIL_FOLDER_TOOL_ID)));
 }
