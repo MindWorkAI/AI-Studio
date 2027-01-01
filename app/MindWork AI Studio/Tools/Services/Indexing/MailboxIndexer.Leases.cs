@@ -98,7 +98,7 @@ internal sealed partial class MailboxIndexer
             //
             DataSourceMailbox? currentMailbox = null;
             var isPaused = false;
-            var result = await this.LeaseAsync(mailboxId, () => currentMailbox = findMailbox(), GetRemainingTime(), BeginWriting, signInAsync, lease => changeAsync(new(lease, currentMailbox!.Value, indexStore, pauses, this.ChangeShare)), stopToken);
+            var result = await this.LeaseAsync(mailboxId, () => currentMailbox = findMailbox(), GetRemainingTime(), BeginWriting, signInAsync, lease => changeAsync(new(lease, currentMailbox!.Value, settingsManager.GetMailAccount(currentMailbox.Value), indexStore, pauses, this.ChangeShare)), stopToken);
             if (!isPaused)
                 return result;
 

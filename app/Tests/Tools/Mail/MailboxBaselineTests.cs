@@ -18,7 +18,7 @@ public sealed class MailboxBaselineTests
 {
     private static readonly DateTimeOffset LAST_FULL_PASS = new(2026, 12, 29, 9, 0, 0, TimeSpan.Zero);
 
-    private static readonly MailboxBaselineScope SCOPE = new("SIGNATURE", string.Empty, true, MailboxMaxAge.LAST_12_MONTHS);
+    private static readonly MailboxBaselineScope SCOPE = new("SIGNATURE", string.Empty, true, MailboxMaxAge.LAST_12_MONTHS, string.Empty);
 
     private static readonly MailServerFolder FOLDER = new("Entwürfe", "Entwürfe", string.Empty, '/', MailFolderSpecialUse.DRAFTS, false, true);
 
@@ -70,6 +70,7 @@ public sealed class MailboxBaselineTests
             SCOPE with { RootFolder = "INBOX" },
             SCOPE with { IncludeSentAndDrafts = false },
             SCOPE with { MaxAge = MailboxMaxAge.ALL },
+            SCOPE with { DeletionFolders = "Papierkorb" },
         ];
 
         using (Assert.EnterMultipleScope())
@@ -81,7 +82,19 @@ public sealed class MailboxBaselineTests
     public void TheScopeComesFromTheSettingsOfTheMailbox()
     {
         var mailbox = new DataSourceMailbox { RootFolder = "INBOX/Główny", IncludeSentAndDrafts = false, MaxAge = MailboxMaxAge.LAST_24_MONTHS };
-        Assert.That(MailboxBaselineScope.Of(mailbox, "SIGNATURE"), Is.EqualTo(new MailboxBaselineScope("SIGNATURE", "INBOX/Główny", false, MailboxMaxAge.LAST_24_MONTHS)));
+        var account = new MailAccount(["INBOX/Główny"], ["Gelöscht", "Papierkorb"]);
+        Assert.That(MailboxBaselineScope.Of(mailbox, account, "SIGNATURE"), Is.EqualTo(new MailboxBaselineScope("SIGNATURE", "INBOX/Główny", false, MailboxMaxAge.LAST_24_MONTHS, "Gelöscht\nPapierkorb")));
+    }
+
+    [Test]
+    public void TheScopePicksTheFoldersWithoutThoseForDeletedMails()
+    {
+        MailServerFolder[] serverFolders = [FOLDER, FOLDER with { FullName = "Gelöscht", Name = "Gelöscht", SpecialUse = MailFolderSpecialUse.NONE }, FOLDER with { FullName = "Projekte", Name = "Projekte", SpecialUse = MailFolderSpecialUse.NONE }];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SCOPE.SelectFolders(serverFolders).Folders, Has.Count.EqualTo(3));
+            Assert.That((SCOPE with { DeletionFolders = "Gelöscht\nPapierkorb" }).SelectFolders(serverFolders).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "Entwürfe", "Projekte" }));
+        }
     }
 
     [Test]

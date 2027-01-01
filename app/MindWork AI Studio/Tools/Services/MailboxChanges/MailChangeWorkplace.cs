@@ -61,7 +61,7 @@ internal sealed class MailChangeWorkplace
     {
         var storedFolders = await lease.IndexStore.GetMailFoldersAsync(lease.Mailbox.Id, CancellationToken.None);
         var serverFolders = await lease.Connector.GetFoldersAsync(false, lease.CommandToken);
-        return new(lease, ChangeableMailFolders.FromServer(serverFolders, storedFolders, lease.Mailbox.RootFolder));
+        return new(lease, ChangeableMailFolders.FromServer(serverFolders, storedFolders, lease.Mailbox.RootFolder, lease.Account.DeletionFolders));
     }
 
     /// <summary>

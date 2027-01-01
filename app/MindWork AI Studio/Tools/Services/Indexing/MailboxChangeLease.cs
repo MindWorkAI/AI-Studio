@@ -21,10 +21,11 @@ public sealed class MailboxChangeLease
     private readonly TimeSpan share;
     private readonly long startedAt = Stopwatch.GetTimestamp();
 
-    internal MailboxChangeLease(MailboxLease lease, DataSourceMailbox mailbox, IndexStoreClient indexStore, IndexingPauses pauses, TimeSpan share)
+    internal MailboxChangeLease(MailboxLease lease, DataSourceMailbox mailbox, MailAccount account, IndexStoreClient indexStore, IndexingPauses pauses, TimeSpan share)
     {
         this.lease = lease;
         this.Mailbox = mailbox;
+        this.Account = account;
         this.IndexStore = indexStore;
         this.pauses = pauses;
         this.share = share;
@@ -34,6 +35,11 @@ public sealed class MailboxChangeLease
     /// The settings of the mailbox as they are now. They may have changed since the user asked for the change.
     /// </summary>
     public DataSourceMailbox Mailbox { get; }
+
+    /// <summary>
+    /// What the settings say right now about the account of the mailbox, which other mailboxes may share.
+    /// </summary>
+    public MailAccount Account { get; }
 
     /// <summary>
     /// The index of the mailbox. Finish what a command changed there without any token: once the server did its part, the index has to follow.

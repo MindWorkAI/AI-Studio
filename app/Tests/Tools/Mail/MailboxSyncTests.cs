@@ -1,5 +1,6 @@
 using AIStudio.Tools;
 using AIStudio.Tools.Databases.IndexStore;
+using AIStudio.Tools.Mail;
 using AIStudio.Tools.Services;
 
 using Microsoft.Extensions.Logging;
@@ -127,6 +128,29 @@ public sealed class MailboxSyncTests
             Assert.That(openedFolders, Is.Empty, "The list of the folders is complete in every run.");
             Assert.That((await sync.Store.Client.GetMailFoldersAsync(MailboxSync.MAILBOX_ID, TOKEN)).Select(folder => folder.Path), Is.EqualTo(new[] { "INBOX" }));
             Assert.That((await sync.GetManifestAsync()).Files, Has.Count.EqualTo(2), "One run later, the mail is gone as well.");
+        }
+    }
+
+    /// <remarks>
+    /// The second mailbox shares the account, so what it keeps as deleted must not turn up here. Choosing the folder takes
+    /// effect with the next sync, although nothing changed on the server.
+    /// </remarks>
+    [Test]
+    public async Task TheFoldersForDeletedMailsOfTheWholeAccountStayOutOfTheIndex()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Mailbox.AddFolder(MailDeletionFolder.DEFAULT_NAME).Add("contract");
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        var foldersBefore = (await sync.GetStoredFoldersAsync()).Select(folder => folder.Path).ToList();
+
+        sync.Settings.ConfigurationData.Mailboxes.Add(sync.Configured!.Value with { Id = Guid.NewGuid().ToString(), DeletionFolder = "Projekte" });
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(foldersBefore, Is.EquivalentTo(new[] { "INBOX", "Projekte" }));
+            Assert.That((await sync.GetStoredFoldersAsync()).Select(folder => folder.Path), Is.EqualTo(new[] { "INBOX" }));
+            Assert.That(sync.LastStatus.Attention, Is.EqualTo(DataSourceAttention.NONE));
         }
     }
 
