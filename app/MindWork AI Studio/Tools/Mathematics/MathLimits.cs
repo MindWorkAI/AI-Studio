@@ -471,7 +471,7 @@ public static class MathLimits
     public const int MAX_PAYMENTS = 1_200;
 
     /// <summary>
-    /// The longest useful life of an asset in years. No table of a tax office names a longer one, not even for a building.
+    /// The longest useful life of an asset in years. For comparison: the 2% per year which section 7 (4) of the German income tax law sets for many buildings are 50 years.
     /// </summary>
     public const int MAX_USEFUL_LIFE = 100;
 
