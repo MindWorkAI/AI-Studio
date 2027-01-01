@@ -27,19 +27,20 @@ public abstract class ToolCallingLoopTestBase : ToolRegistryTestBase
     /// <param name="offer">The tools the model may call.</param>
     /// <param name="chatThread">The chat; when left out, a new one.</param>
     /// <param name="log">What the loop writes to; when left out, nowhere.</param>
+    /// <param name="approval">Which calls need a confirmation; when left out, none.</param>
     /// <param name="token">The cancellation token of the request.</param>
-    private protected async Task<LoopRun> RunAsync(ScriptedModel model, ToolCallingPolicy? policy, ToolOffer offer, ChatThread? chatThread = null, ILogger<ToolCallingLoop>? log = null, CancellationToken token = default)
+    private protected async Task<LoopRun> RunAsync(ScriptedModel model, ToolCallingPolicy? policy, ToolOffer offer, ChatThread? chatThread = null, ILogger<ToolCallingLoop>? log = null, ToolApprovalPolicy? approval = null, CancellationToken token = default)
     {
         var chunks = new List<ContentStreamChunk>();
         var answer = new ContentText();
-        await this.RunIntoAsync(chunks, answer, model, policy, offer, chatThread, log, token);
+        await this.RunIntoAsync(chunks, answer, model, policy, offer, chatThread, log, approval, token);
         return new(model, answer, chunks);
     }
 
     /// <summary>
     /// Runs the loop and keeps what it passed on, also when it ends with an exception.
     /// </summary>
-    private protected async Task RunIntoAsync(List<ContentStreamChunk> chunks, ContentText answer, ScriptedModel model, ToolCallingPolicy? policy, ToolOffer offer, ChatThread? chatThread = null, ILogger<ToolCallingLoop>? log = null, CancellationToken token = default)
+    private protected async Task RunIntoAsync(List<ContentStreamChunk> chunks, ContentText answer, ScriptedModel model, ToolCallingPolicy? policy, ToolOffer offer, ChatThread? chatThread = null, ILogger<ToolCallingLoop>? log = null, ToolApprovalPolicy? approval = null, CancellationToken token = default)
     {
         var thread = chatThread ?? new ChatThread();
         thread.RuntimeToolCallingPolicy = policy;
@@ -53,7 +54,7 @@ public abstract class ToolCallingLoopTestBase : ToolRegistryTestBase
             ProviderInstanceName = "Test provider",
             ProviderType = LLMProviders.NONE,
             ModelId = "test-model",
-            ToolApproval = WITHOUT_QUESTIONS,
+            ToolApproval = approval ?? WITHOUT_QUESTIONS,
         };
 
         await foreach (var chunk in new ToolCallingLoop(log ?? NullLogger<ToolCallingLoop>.Instance).RunAsync(model, context, token))

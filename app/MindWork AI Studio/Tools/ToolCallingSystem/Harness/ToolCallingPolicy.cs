@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 
 namespace AIStudio.Tools.ToolCallingSystem.Harness;
@@ -38,6 +40,18 @@ public sealed record ToolCallingPolicy
     /// For a caller who wants something else than an answer to the user then, such as a note on how far the work got.
     /// </remarks>
     public string? LimitInstruction { get; init; }
+
+    /// <summary>
+    /// The IDs of the tools which end the run once a call of theirs succeeded, such as one which hands over a report.
+    /// </summary>
+    /// <remarks>
+    /// Such a tool runs after all other calls of its round, even beyond the limits, since nothing follows it. It does not run
+    /// when another call of its round failed, because it may claim what did just not work: the model learns of both and gets
+    /// another round. Only once a limit is reached, it runs all the same, since no later round could call it. When the tool
+    /// itself fails, the run goes on within its limits. A run which ends this way needs no text, so no notice stands in
+    /// place of an answer.
+    /// </remarks>
+    public IReadOnlySet<string> EndingToolIds { get; init; } = FrozenSet<string>.Empty;
 
     /// <summary>
     /// Asks the caller before each request to the model, or null when nobody has to be asked.

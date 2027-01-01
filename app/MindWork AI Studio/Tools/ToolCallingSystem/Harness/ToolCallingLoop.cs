@@ -38,7 +38,12 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
     /// number, cf. ToolCallingMessages.NoUsableAnswer.
     /// </remarks>
     private const int MAX_ATTEMPTS_PER_ROUND = 2;
-    
+
+    /// <summary>
+    /// What the model reads when a tool which would end the run did not run, see ToolCallingPolicy.EndingToolIds.
+    /// </summary>
+    private const string ENDING_TOOL_HELD_BACK = "The tool was not run, because another tool call of the same response failed.";
+
     /// <inheritdoc />
     public async IAsyncEnumerable<ContentStreamChunk> RunAsync(
         IToolCallingProviderAdapter adapter,
@@ -347,6 +352,10 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 throw ToolCallingMessages.InvalidToolCallingResponse(context.ProviderInstanceName);
             }
 
+            // A tool which ends the run comes last, so that it knows what became of the other calls, see ToolCallingPolicy.EndingToolIds:
+            var calls = policy.EndingToolIds.Count is 0 ? round.Calls : round.Calls.OrderBy(EndsRun).ToList();
+            var hasFailedCall = false;
+            var isEndedByTool = false;
             try
             {
                 loadingCalls.BeginRound();
@@ -363,12 +372,13 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 adapter.RecordAssistantTurn();
                 await context.PublishPendingToolConversationAsync(adapter);
 
-                foreach (var call in round.Calls)
+                foreach (var call in calls)
                 {
                     // Asked again for each call, since an earlier one may have restricted the chat, which keeps tools back:
                     var isLoadingCall = loadingCalls.Covers(call);
                     if (!call.IsValid && !isLoadingCall)
                     {
+                        hasFailedCall = true;
                         toolCallCount++;
                         var invalid = context.ToolExecutor.CreateInvalidToolCallResult(call.CallId, toolCallCount);
                         toolResultCharacterCount += invalid.Content.Length;
@@ -380,10 +390,12 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
                     //
                     // The limits are checked again per call, because one round may ask for
-                    // several tools and the earlier ones can exhaust the budget:
+                    // several tools and the earlier ones can exhaust the budget. A tool which ends
+                    // the run needs none of it:
                     //
+                    var endsRun = EndsRun(call);
                     var resultBeyondLimit = ToolSelectionRules.GetResultBeyondLimit(policy, toolCallCount, toolResultCharacterCount);
-                    if (resultBeyondLimit is not null)
+                    if (resultBeyondLimit is not null && !endsRun)
                     {
                         adapter.RecordToolResult(call.CallId, resultBeyondLimit);
                         await context.PublishPendingToolConversationAsync(adapter);
@@ -393,6 +405,8 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // Such a call does nothing for the user, so it counts only when the model does not stop searching:
                     if (isLoadingCall)
                     {
+                        // A tool which was called too early did not do what the model wanted, unlike a search:
+                        hasFailedCall |= !loadingCalls.IsSearch(call);
                         if (await loadingCalls.HandleAsync(adapter, call, token))
                             toolCallCount++;
 
@@ -410,7 +424,10 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // is not runnable here needs no confirmation, since the executor refuses it anyway:
                     //
                     var tool = context.Offer.Find(call.ToolName);
-                    var approval = tool is null
+
+                    // Nobody has to confirm a call which does not run, see ToolCallingPolicy.EndingToolIds:
+                    var isHeldBack = endsRun && hasFailedCall && resultBeyondLimit is null;
+                    var approval = tool is null || isHeldBack
                         ? ToolCallApproval.NOT_NEEDED
                         : await context.ApproveToolCallAsync(tool.Definition, tool.Implementation, call.ArgumentsJson, token);
 
@@ -418,6 +435,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                         ? null
                         : approval switch
                         {
+                            _ when isHeldBack => context.ToolExecutor.CreateRefusedResult(call.CallId, tool.Definition, tool.Implementation, call.ArgumentsJson, toolCallCount, new(ToolInvocationTraceStatus.BLOCKED, ENDING_TOOL_HELD_BACK)),
                             { Refusal: { } refusal } => context.ToolExecutor.CreateRefusedResult(call.CallId, tool.Definition, tool.Implementation, call.ArgumentsJson, toolCallCount, refusal),
                             { DeclinedMessage: { } declinedMessage } => context.ToolExecutor.CreateDeclinedResult(call.CallId, tool.Definition, tool.Implementation, call.ArgumentsJson, toolCallCount, declinedMessage, approval.Decision),
                             _ => null,
@@ -425,6 +443,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
                     if (withoutRun is not null)
                     {
+                        hasFailedCall = true;
                         toolResultCharacterCount += withoutRun.Content.Length;
                         await context.AddToolInvocationAsync(withoutRun.Trace);
                         adapter.RecordToolResult(call.CallId, withoutRun.Content, isError: true);
@@ -511,6 +530,13 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                         hasStreamedTextBefore = true;
                         hasShownChart = true;
                     }
+
+                    hasFailedCall |= outcome.Trace.Status is not ToolInvocationTraceStatus.SUCCESS;
+                    if (endsRun && outcome.Trace.Status is ToolInvocationTraceStatus.SUCCESS)
+                    {
+                        isEndedByTool = true;
+                        break;
+                    }
                 }
 
                 // Only now does the model read the results, so only the calls of its next round can build on them:
@@ -520,7 +546,16 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             {
                 await context.ResetToolRuntimeStatusAsync();
             }
+
+            // The tool handed over what the run is about, so it needs no answer on top:
+            if (isEndedByTool)
+            {
+                yield return WithWhatTheToolsContributed(string.Empty);
+                yield break;
+            }
         }
+
+        bool EndsRun(ToolCallingRequestedCall call) => context.Offer.Find(call.ToolName) is { } tool && policy.EndingToolIds.Contains(tool.Definition.Id);
 
         //
         // What the tools contributed goes out with the last chunk of the conversation: the sources,

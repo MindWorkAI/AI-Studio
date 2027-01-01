@@ -51,6 +51,12 @@ internal sealed class ToolLoadingCalls(ToolCallingLoopContext context, ILogger l
     }
 
     /// <summary>
+    /// Whether a call searches for tools, rather than calling one which was not loaded yet.
+    /// </summary>
+    /// <param name="call">The call, valid or not.</param>
+    public bool IsSearch(ToolCallingRequestedCall call) => context.Offer.Find(call.ToolName) is { } tool && this.IsSearch(tool);
+
+    /// <summary>
     /// Handles a call which only loads tools, and records its result.
     /// </summary>
     /// <param name="adapter">The conversation with the provider.</param>
