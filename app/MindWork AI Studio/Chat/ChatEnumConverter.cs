@@ -4,7 +4,8 @@ using System.Text.Json.Serialization;
 namespace AIStudio.Chat;
 
 /// <summary>
-/// Reads and writes one enumeration of a chat, and takes a value this version of AI Studio does not know for another one.
+/// Reads and writes one enumeration of a chat, or of a session of the agent team, and takes a value this version of AI
+/// Studio does not know for another one.
 /// </summary>
 /// <remarks>
 /// Writing, and reading a known value, stay with the converter of System.Text.Json, so the files of chats look as ever.
@@ -63,6 +64,6 @@ internal sealed class ChatEnumConverter<TEnum> : JsonConverter<TEnum> where TEnu
     private void ReportUnknownValue()
     {
         if (Interlocked.Exchange(ref this.hasReportedUnknownValue, 1) is 0)
-            LOG.LogWarning("A chat holds a value of '{Enumeration}' which this version of AI Studio does not know, e.g., because a newer version stored the chat. Such values count as '{WhenUnknown}'. This is reported once.", typeof(TEnum).Name, this.WhenUnknown);
+            LOG.LogWarning("A stored file holds a value of '{Enumeration}' which this version of AI Studio does not know, e.g., because a newer version stored the file. Such values count as '{WhenUnknown}'. This is reported once.", typeof(TEnum).Name, this.WhenUnknown);
     }
 }

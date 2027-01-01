@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using AIStudio.Agents.Sessions;
 using AIStudio.Assistants.VisualBriefing;
 using AIStudio.Chat;
 using AIStudio.Provider;
@@ -83,7 +84,29 @@ public static class JsonRoundTrips
                      && value.Mailboxes.Single().ConfidenceLevel is ConfidenceLevel.NONE,
             failures);
 
+        AddLooserUnknownValue<AgentSession>(
+            """
+            {
+              "format_version": 1,
+              "status": "FROM_A_NEWER_VERSION",
+              "restrictions": {
+                "provider_confidence": "FROM_A_NEWER_VERSION",
+                "data_security": "FROM_A_NEWER_VERSION",
+                "outbound_data": { "restriction": "FROM_A_NEWER_VERSION", "origin": "FROM_A_NEWER_VERSION", "reference": "" },
+                "web_addresses_written_by_models": []
+              }
+            }
+            """,
+            AgentModeJson.OPTIONS,
+            value => value.Status is AgentSessionStatus.INTERRUPTED
+                     && value.Restrictions.ProviderConfidence is ConfidenceLevel.HIGH
+                     && value.Restrictions.DataSecurity is DataSourceSecurity.SELF_HOSTED
+                     && value.Restrictions.OutboundData.Restriction is OutboundDataRestriction.ONLY_CONFIGURED_SERVICES,
+            failures);
+
         AddLoss(chat, WorkspaceBehaviour.JSON_OPTIONS, failures);
+        AddLoss(new AgentSession { Name = "Trim smoke test", Restrictions = restrictions, Plan = new() { Goal = "A goal", Steps = [new() { Id = 1, DependsOn = [1] }] }, ProviderIdByRole = { ["research"] = "1" } }, AgentModeJson.OPTIONS, failures);
+        AddLoss(new AgentSessionEvent { Kind = AgentSessionEventKind.RUN_STARTED, RunId = 1 }, AgentModeJson.LINE_OPTIONS, failures);
         AddLoss(new Data(), SettingsManager.JSON_OPTIONS, failures);
         AddLoss(new VisualBriefingManifest { Name = "Trim smoke test", Restrictions = restrictions }, VisualBriefingJson.Persistence, failures);
 

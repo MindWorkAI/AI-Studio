@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using AIStudio.Agents.Sessions;
 using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Assistants.ModelComparison;
 using AIStudio.Assistants.SWOTAnalysis;
@@ -86,6 +87,12 @@ public static partial class JsonTestRoots
 
         // The value deck of the BeyondFacts Lab, which comes with the app and is read like its files:
         yield return Case(new(typeof(BflValueDeck), BeyondFactsLabJson.PERSISTENCE), "value deck");
+
+        // The workspaces and sessions of the agent team, and their events, one per line:
+        yield return Case(new(typeof(AgentWorkspace), AgentModeJson.OPTIONS));
+        yield return Case(new(typeof(AgentSession), AgentModeJson.OPTIONS));
+        yield return Case(new(typeof(AgentFileVersion), AgentModeJson.OPTIONS));
+        yield return Case(new(typeof(AgentSessionEvent), AgentModeJson.LINE_OPTIONS));
 
         // The presets and the stored results of the Model Comparison assistant:
         yield return Case(new(typeof(ModelComparisonPreset), ModelComparisonJson.PERSISTENCE));
