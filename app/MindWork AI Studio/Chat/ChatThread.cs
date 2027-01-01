@@ -13,6 +13,7 @@ using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ERIClient.DataModel;
 using AIStudio.Tools.Web;
 
@@ -306,6 +307,12 @@ public sealed record ChatThread
     /// </remarks>
     [JsonIgnore]
     public AIStudio.Tools.Components RuntimeComponent { get; set; } = AIStudio.Tools.Components.NONE;
+
+    /// <summary>
+    /// The rules under which the model may call tools in this thread, or null for those of the chat, see ToolCallingPolicy.CHAT.
+    /// </summary>
+    [JsonIgnore]
+    public ToolCallingPolicy? RuntimeToolCallingPolicy { get; set; }
 
     /// <summary>
     /// The name of the assistant plugin running this thread, or empty for any other component.

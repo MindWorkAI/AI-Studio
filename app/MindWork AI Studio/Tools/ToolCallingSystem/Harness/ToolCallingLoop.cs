@@ -45,6 +45,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         ToolCallingLoopContext context,
         [EnumeratorCancellation] CancellationToken token = default)
     {
+        var policy = context.Policy;
         var toolCallCount = 0;
         var toolResultCharacterCount = 0L;
         var toolSources = new List<Source>();
@@ -67,7 +68,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             // Both limits end the conversation the same way: the model is told that it has no
             // tools left and is asked for its best answer from what it already has.
             //
-            var finalResponseInstruction = ToolSelectionRules.GetToolCallsUnavailableInstruction(toolCallCount, toolResultCharacterCount);
+            var finalResponseInstruction = ToolSelectionRules.GetToolCallsUnavailableInstruction(policy, toolCallCount, toolResultCharacterCount);
             var finalResponseRequired = finalResponseInstruction is not null;
 
             ToolCallingRound? round = null;
@@ -354,10 +355,10 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // The limits are checked again per call, because one round may ask for
                     // several tools and the earlier ones can exhaust the budget:
                     //
-                    var callsUnavailableInstruction = ToolSelectionRules.GetToolCallsUnavailableInstruction(toolCallCount, toolResultCharacterCount);
-                    if (callsUnavailableInstruction is not null)
+                    var resultBeyondLimit = ToolSelectionRules.GetResultBeyondLimit(policy, toolCallCount, toolResultCharacterCount);
+                    if (resultBeyondLimit is not null)
                     {
-                        adapter.RecordToolResult(call.CallId, callsUnavailableInstruction);
+                        adapter.RecordToolResult(call.CallId, resultBeyondLimit);
                         await context.PublishPendingToolConversationAsync(adapter);
                         continue;
                     }

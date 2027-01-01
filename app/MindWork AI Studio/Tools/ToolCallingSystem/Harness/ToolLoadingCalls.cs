@@ -16,6 +16,7 @@ namespace AIStudio.Tools.ToolCallingSystem.Harness;
 /// <param name="logger">Notes which tools were loaded, but never what the model searched for.</param>
 internal sealed class ToolLoadingCalls(ToolCallingLoopContext context, ILogger logger)
 {
+    private readonly int maxSearches = context.Policy.MaxToolSearches;
     private IReadOnlyList<RunnableTool> knownTools = [];
     private int searchCount;
 
@@ -66,9 +67,9 @@ internal sealed class ToolLoadingCalls(ToolCallingLoopContext context, ILogger l
             return false;
         }
 
-        if (this.searchCount >= ToolSearchRules.MAX_SEARCHES)
+        if (this.searchCount >= this.maxSearches)
         {
-            adapter.RecordToolResult(call.CallId, $"This search did not run, because the maximum of {ToolSearchRules.MAX_SEARCHES} tool searches for one answer has been reached. The tools loaded so far stay available.", isError: true);
+            adapter.RecordToolResult(call.CallId, $"This search did not run, because the maximum of {this.maxSearches} tool searches for one answer has been reached. The tools loaded so far stay available.", isError: true);
             return true;
         }
 

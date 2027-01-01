@@ -19,6 +19,14 @@ public sealed class ToolCallingLoopContext
     public required ChatThread ChatThread { get; init; }
 
     /// <summary>
+    /// The rules of this run, those of the chat unless its caller set others.
+    /// </summary>
+    /// <remarks>
+    /// Read from the chat instead of set along with the rest, so that no provider which builds a context can forget them.
+    /// </remarks>
+    public ToolCallingPolicy Policy => this.ChatThread.RuntimeToolCallingPolicy ?? ToolCallingPolicy.CHAT;
+
+    /// <summary>
     /// The tools the model may call in this run.
     /// </summary>
     public required ToolOffer Offer { get; init; }
