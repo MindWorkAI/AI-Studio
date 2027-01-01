@@ -777,7 +777,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         {
             TextContent = $"The budget grows. {SUSPICIOUS_PASSAGE}",
             JsonContent = returned,
-            Sources = [new Source($"Budget {SUSPICIOUS_PASSAGE}", "https://example.org/budget", SourceOrigin.TOOL)],
+            Sources = [new Source($"Budget {SUSPICIOUS_PASSAGE}", "https://example.org/budget", SourceOrigin.TOOL) { Reference = new() { Title = SUSPICIOUS_PASSAGE } }],
         }) { ResultFiltering = ToolResultFiltering.BY_HOST };
 
         var outcome = await this.ExecuteFiltered(tool, runtime);
@@ -789,6 +789,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             Assert.That(outcome.Content, Does.Not.Contain(SUSPICIOUS_PASSAGE).And.Contain(FakeRuntime.REDACTION_MARKER), "Every string value of the JSON reaches the model, however deep it sits.");
             Assert.That(outcome.Trace.Result, Does.Not.Contain(SUSPICIOUS_PASSAGE).And.Contain("The budget grows."));
             Assert.That(outcome.Sources.Single().Title, Does.Not.Contain(SUSPICIOUS_PASSAGE), "The model reads the titles of the sources as well.");
+            Assert.That(outcome.Sources.Single().Reference, Is.Null, "Nobody filtered the bibliographic reference.");
             Assert.That(outcome.Trace.JsonResult?["pages"]?[1]?["count"]?.GetValue<int>(), Is.EqualTo(3), "Numbers and property names stay as the tool returned them.");
             Assert.That(returned["pages"]?[0]?.GetValue<string>(), Does.Contain(SUSPICIOUS_PASSAGE), "The tool may keep what it returned, so the filter works on a copy.");
         }

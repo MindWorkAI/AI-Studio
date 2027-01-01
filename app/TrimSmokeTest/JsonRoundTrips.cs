@@ -53,6 +53,13 @@ public static class JsonRoundTrips
                     Content = new ContentText { Text = TEXT_WITH_WEB_ADDRESS },
                     Role = ChatRole.USER,
                 },
+                new ContentBlock
+                {
+                    Time = DateTimeOffset.UnixEpoch,
+                    ContentType = ContentType.TEXT,
+                    Content = new ContentText { Text = "The paper says so.", Sources = [new("A paper", "https://example.org/paper", SourceOrigin.TOOL) { Reference = new() { Type = BibliographicReferenceType.PREPRINT, Title = "A paper", Authors = ["山中伸弥"], AuthorCount = 1, Year = 2026 } }] },
+                    Role = ChatRole.AI,
+                },
             ],
 
             // The name of a kind which only a newer version knows has to survive, too:

@@ -320,17 +320,34 @@ public static partial class SourceExtensions
         /// <summary>
         /// Merges a list of added sources into an existing list of sources, avoiding duplicates based on normalized URLs.
         /// </summary>
+        /// <remarks>
+        /// A source which is already there keeps its place, its title, and its origin, since the text of the answer may
+        /// name its number. Only its bibliographic reference learns what it did not know yet: a search for papers does not
+        /// know the license which reading one of them tells, and a model may name a paper before any tool finds it. The
+        /// entry is replaced then, never changed, as the user interface may be reading it.
+        /// </remarks>
         /// <param name="addedSources">The list of sources to add.</param>
         public void MergeSources(IEnumerable<ISource> addedSources)
         {
-            var sourceIdentities = sources
-                .Select(source => GetSourceIdentity(source.URL))
-                .ToHashSet(StringComparer.Ordinal);
+            var indexesByIdentity = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (var index = 0; index < sources.Count; index++)
+                indexesByIdentity.TryAdd(GetSourceIdentity(sources[index].URL), index);
 
-            foreach (var addedSource in addedSources)
+            foreach (var addedSource in addedSources.Cast<Source>())
             {
-                if (sourceIdentities.Add(GetSourceIdentity(addedSource.URL)))
-                    sources.Add((Source)addedSource);
+                var identity = GetSourceIdentity(addedSource.URL);
+                if (indexesByIdentity.TryAdd(identity, sources.Count))
+                {
+                    sources.Add(addedSource);
+                    continue;
+                }
+
+                if (addedSource.Reference is not { } addedReference)
+                    continue;
+
+                var knownIndex = indexesByIdentity[identity];
+                var knownSource = sources[knownIndex];
+                sources[knownIndex] = knownSource with { Reference = knownSource.Reference?.CompleteWith(addedReference) ?? addedReference };
             }
         }
     }

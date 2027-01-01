@@ -8,7 +8,8 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// <remarks>
 /// Such a tool, e.g., one a plugin defines, does not tell which of its fields came from where, so
 /// every text counts as written by others: the text content, every string value of the JSON
-/// content, and the title of every source. Property names and numbers stay as they are.<br/><br/>
+/// content, and the title of every source. Property names and numbers stay as they are; the
+/// bibliographic references of the sources are dropped, since nobody filtered them.<br/><br/>
 /// The result is shortened first and filtered afterward, as every tool of the app does it: only what
 /// reaches the model needs checking, and a service can answer with far more than a model should
 /// read. All texts of one call go to the runtime in one request and are reported as one source,
@@ -42,7 +43,7 @@ internal static class ToolResultHostFilter
     /// <param name="toolName">The display name of the tool, for the report shown to the user.</param>
     /// <param name="guard">The filter.</param>
     /// <param name="reportingScope">The action of the call.</param>
-    /// <returns>A new result with the shortened and filtered texts and without attachments; everything else stays as the tool returned it.</returns>
+    /// <returns>A new result with the shortened and filtered texts, without attachments and bibliographic references; everything else stays as the tool returned it.</returns>
     public static async Task<ToolExecutionResult> FilterAsync(ToolExecutionResult result, string toolName, PromptInjectionGuardService guard, PromptInjectionReportingScope reportingScope)
     {
         var textContent = result.TextContent is null ? null : Truncate(result.TextContent, MAX_CONTENT_CHARACTERS);
@@ -68,7 +69,9 @@ internal static class ToolResultHostFilter
             textContent = filtered[next++];
 
         var jsonContent = JsonStringValues.Replace(result.JsonContent, () => filtered[next++]);
-        var sources = result.Sources.Select(resultSource => resultSource with { Title = filtered[next++] }).ToList();
+
+        // A bibliographic reference holds many more texts of others, and no tool which needs this filter has one so far:
+        var sources = result.Sources.Select(resultSource => resultSource with { Title = filtered[next++], Reference = null }).ToList();
 
         //
         // Every property of ToolExecutionResult, see its remarks, but the attachments: the filter never
