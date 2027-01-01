@@ -28,6 +28,15 @@ internal sealed record Publication
     public string Address { get; set; } = string.Empty;
 
     /// <summary>
+    /// What the address leads to, for whoever cites the publication, or UNKNOWN when the database does not say.
+    /// </summary>
+    /// <remarks>
+    /// The model never learns it. Unlike IsPreprint, it does not depend on whether a journal published the work as well:
+    /// what arXiv holds is the version of the authors all the same, and that is the one a model reads there.
+    /// </remarks>
+    public BibliographicReferenceType Type { get; set; }
+
+    /// <summary>
     /// The title.
     /// </summary>
     public string Title { get; set; } = string.Empty;
@@ -53,7 +62,24 @@ internal sealed record Publication
     public string? Doi { get; set; }
 
     /// <summary>
-    /// Whether this is a preprint, i.e., a version of the authors for which the database names no journal.
+    /// The ID at arXiv without its version, or null when the publication is not there.
+    /// </summary>
+    /// <remarks>
+    /// Passes no filter, so the adapter of the database takes it from an ID it checked, as with the ID and the address.
+    /// </remarks>
+    public string? ArxivId { get; set; }
+
+    /// <summary>
+    /// The version which the address leads to, e.g., <c>2</c>, or null where a database keeps only one.
+    /// </summary>
+    /// <remarks>
+    /// Passes no filter either, see ArxivId.
+    /// </remarks>
+    public string? Version { get; set; }
+
+    /// <summary>
+    /// Whether this is a preprint, i.e., a version of the authors for which the database names no journal. The model reads
+    /// it to warn the user of what nobody may have reviewed.
     /// </summary>
     public bool IsPreprint { get; set; }
 

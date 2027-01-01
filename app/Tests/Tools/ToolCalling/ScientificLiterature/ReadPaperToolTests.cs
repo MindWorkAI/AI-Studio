@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.FileParts;
+using AIStudio.Tools;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.ToolCallingSystem;
@@ -125,6 +126,21 @@ public sealed class ReadPaperToolTests
             Assert.That(json["outline"]!.AsArray().Select(entry => $"{entry!["title"]}@{entry["from"]}-{entry["to"]}"), Is.EqualTo(new[] { "1 Introduction@2-6", "2 Method@7-9", "2.1 Größen@8-9", "3 Results@10-" }));
             Assert.That(json["content"]!.GetValue<string>(), Is.EqualTo(Unix(TEXT)), "The text comes as it was written, without the numbers of its lines.");
             Assert.That(json["has_more"]!.GetValue<bool>(), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task ReadingAPaperCompletesTheSourceOfTheSearch()
+    {
+        List<Source> sources = [new FilteredPublication(FakePaperProvider.PAPER, FakePaperProvider.PAPER.Authors, 3).ToSource()];
+        var licenseBefore = sources.Single().Reference!.License;
+        sources.MergeSources((await this.ReadAsync("""{"id":"paperbase:42v2"}""")).Sources);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(licenseBefore, Is.Null);
+            Assert.That(sources.Single().Reference!.License, Is.EqualTo(LICENSE));
+            Assert.That(sources.Single().Reference!.Authors, Is.EqualTo(FakePaperProvider.PAPER.Authors));
         }
     }
 

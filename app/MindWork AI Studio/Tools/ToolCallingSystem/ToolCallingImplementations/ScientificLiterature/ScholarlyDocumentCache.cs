@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using AIStudio.Settings;
 
@@ -64,12 +65,14 @@ internal sealed class ScholarlyDocumentCache
     /// The options of the JSON files: readable for people who look into the data folder.
     /// </summary>
     /// <remarks>
-    /// The relaxed encoder is fine here, because nothing embeds these files into HTML.
+    /// The relaxed encoder is fine here, because nothing embeds these files into HTML. A type which only a newer version
+    /// knows makes the description unreadable, and the paper is loaded again.
     /// </remarks>
     internal static readonly JsonSerializerOptions OPTIONS = new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
+        Converters = { new JsonStringEnumConverter<BibliographicReferenceType>() },
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         TypeInfoResolver = StoredPaperJsonContext.Default,
     }.AsReadOnly();
