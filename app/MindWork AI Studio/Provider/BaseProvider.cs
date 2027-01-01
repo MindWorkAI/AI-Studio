@@ -854,6 +854,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         HttpStatusCode? lastResponseStatusCode = null;
         var lastResponseReasonPhrase = string.Empty;
         var lastErrorBody = string.Empty;
+        await using var waitNotice = new ProviderWaitNotice(string.IsNullOrWhiteSpace(this.ConfiguredProviderId) ? $"{this.Provider}-{this.InstanceName}" : this.ConfiguredProviderId);
         while (true)
         {
             using var request = await requestBuilder();
@@ -1030,6 +1031,8 @@ public abstract class BaseProvider : IProvider, ISecretId
                 throw this.CreateTemporaryFailureException(nextResponse, errorBody, decision.AvailableIn);
             }
 
+            await waitNotice.ShowAsync(this.DescribeWait(nextResponse, errorBody));
+
             // Nobody reads this answer anymore, and it would hold its connection for the whole wait:
             nextResponse.Dispose();
             await this.WaitBeforeNextAttemptAsync(nextResponse.StatusCode, failedAttempts, wait, effectiveCancellationToken);
@@ -1074,6 +1077,19 @@ public abstract class BaseProvider : IProvider, ISecretId
         this.logger.LogWarning("The provider '{ProviderInstanceName}' (provider={ProviderType}) answered attempt {FailedAttempts} of {MaxAttempts} with status code {ResponseStatusCode}. The request goes out again in {WaitSeconds:0.0} seconds.", this.InstanceName, this.Provider, failedAttempts, ProviderRetryPolicy.MAX_ATTEMPTS, statusCode, wait.TotalSeconds);
         await Task.Delay(wait, this.Clock, token);
     }
+
+    /// <summary>
+    /// Tells the user why a request waits for its provider.
+    /// </summary>
+    /// <param name="response">The answer of the provider.</param>
+    /// <param name="errorBody">The body of that answer.</param>
+    private string DescribeWait(HttpResponseMessage response, string errorBody) => response.StatusCode switch
+    {
+        HttpStatusCode.ServiceUnavailable or OVERLOADED => string.Format(TB("The provider '{0}' is overloaded right now. AI Studio keeps trying by itself for a few minutes."), this.NameForUser),
+        HttpStatusCode.TooManyRequests => string.Format(TB("The provider '{0}' accepts no more requests right now. AI Studio keeps trying by itself for a few minutes."), this.NameForUser),
+
+        _ => string.Format(TB("The provider '{0}' reported a problem: '{1}'. AI Studio keeps trying by itself for a few minutes."), this.NameForUser, ReadTemporaryFailureMessage(response, errorBody)),
+    };
 
     /// <summary>
     /// Builds the failure of a request whose provider is overloaded or has a problem, once AI Studio waits no longer.

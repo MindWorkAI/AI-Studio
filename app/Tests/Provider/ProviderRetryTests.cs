@@ -35,6 +35,7 @@ public sealed class ProviderRetryTests
     /// </summary>
     private static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(30);
 
+    private readonly string providerId = Guid.NewGuid().ToString();
     private readonly ManualClock clock = new();
     private ScriptedChatServer server = null!;
     private SettingsManager settingsManager = null!;
@@ -215,7 +216,78 @@ public sealed class ProviderRetryTests
         }
     }
 
-    private ScriptedServerProvider CreateProvider() => new(this.server) { Clock = this.clock };
+    [TestCase(429, "accepts no more requests")]
+    [TestCase(500, "Out of memory.")]
+    [TestCase(503, "overloaded")]
+    [TestCase(529, "overloaded")]
+    public async Task TheUserReadsWhyTheRequestWaitsUntilItGoesOn(int statusCode, string reason)
+    {
+        this.server.Fails(statusCode, "Out of memory.");
+        this.server.Answers(ANSWER);
+        using var notices = new WaitNoticeCollector(this.providerId);
+
+        var request = this.CreateProvider().AskAsync();
+        this.clock.WaitForTimer(LONGEST_WAIT);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(notices.IsVisible, Is.True);
+            Assert.That(notices.Shown.Single().Message, Does.Contain(reason));
+        }
+
+        this.clock.Advance(LONGEST_WAIT);
+        await request;
+        Assert.That(notices.IsVisible, Is.False);
+    }
+
+    [Test]
+    public async Task TheNoticeDisappearsWithAStop()
+    {
+        this.server.Fails(503);
+        using var notices = new WaitNoticeCollector(this.providerId);
+        using var stop = new CancellationTokenSource();
+
+        var request = this.CreateProvider().AskAsync(stop.Token);
+        this.clock.WaitForTimer(LONGEST_WAIT);
+        await stop.CancelAsync();
+        await request.WaitAsync(PATIENCE);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(notices.Shown, Has.Count.EqualTo(1));
+            Assert.That(notices.IsVisible, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task TheNoticeDisappearsWhenTheRequestFailsForGood()
+    {
+        this.server.Fails(503);
+        this.server.Fails(501);
+        using var notices = new WaitNoticeCollector(this.providerId);
+
+        var request = this.CreateProvider().AskAsync();
+        this.PassWait();
+        await CatchFailureAsync(request);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(notices.Shown, Has.Count.EqualTo(1));
+            Assert.That(notices.IsVisible, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task WhoDoesNotWaitReadsNoNotice()
+    {
+        this.server.Fails(501);
+        using var notices = new WaitNoticeCollector(this.providerId);
+
+        await this.AskAndFailAtOnceAsync();
+
+        Assert.That(notices.Shown, Is.Empty);
+    }
+
+    private ScriptedServerProvider CreateProvider() => new(this.server) { Clock = this.clock, ConfiguredProviderId = this.providerId };
 
     /// <summary>
     /// Lets the time pass until the request goes out again.
