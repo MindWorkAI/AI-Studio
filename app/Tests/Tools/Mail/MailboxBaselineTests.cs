@@ -82,7 +82,7 @@ public sealed class MailboxBaselineTests
     public void TheScopeComesFromTheSettingsOfTheMailbox()
     {
         var mailbox = new DataSourceMailbox { RootFolder = "INBOX/Główny", IncludeSentAndDrafts = false, MaxAge = MailboxMaxAge.LAST_24_MONTHS };
-        var account = new MailAccount(["INBOX/Główny"], ["Gelöscht", "Papierkorb"]);
+        var account = new MailAccount(["INBOX/Główny"], ["Gelöscht", "Papierkorb"], []);
         Assert.That(MailboxBaselineScope.Of(mailbox, account, "SIGNATURE"), Is.EqualTo(new MailboxBaselineScope("SIGNATURE", "INBOX/Główny", false, MailboxMaxAge.LAST_24_MONTHS, "Gelöscht\nPapierkorb")));
     }
 

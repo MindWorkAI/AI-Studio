@@ -198,16 +198,19 @@ internal sealed class MailboxSync : IAsyncDisposable
     /// <param name="refreshMode">Why the run was asked for.</param>
     /// <param name="folderToWaitFor">The folder before whose first opening something happens, or null.</param>
     /// <param name="beforeOpening">What happens then. An IOException stands for a connection which breaks.</param>
-    public async Task RunAsync(DataSourceEmbeddingRefreshMode refreshMode, ScriptedMailFolder? folderToWaitFor = null, Action? beforeOpening = null)
+    /// <param name="otherMailbox">Another mailbox of the same account to sync instead, or null for this one.</param>
+    public async Task RunAsync(DataSourceEmbeddingRefreshMode refreshMode, ScriptedMailFolder? folderToWaitFor = null, Action? beforeOpening = null, DataSourceMailbox? otherMailbox = null)
     {
         this.embeddings.Texts.Clear();
         if (this.SignIns > 0)
             this.Server.ForgetCommands();
 
-        var manifest = await this.GetManifestAsync();
+        // Which folder takes the deleted mails matters for every sync, while the other settings concern only whoever borrows the connection:
+        var mailbox = otherMailbox ?? MAILBOX with { DeletionFolder = this.Configured?.DeletionFolder ?? string.Empty };
+        var manifest = await this.Store.Client.GetManifestAsync(mailbox.Id, TOKEN);
         await using var promptInjectionScope = this.guardService.BeginAction();
         var context = new IndexedRunContext(
-            MAILBOX,
+            mailbox,
             EmbeddingProvider,
             this.embeddings,
             this.vectors,
@@ -220,7 +223,7 @@ internal sealed class MailboxSync : IAsyncDisposable
             status => this.LastStatus = status,
             this.Log);
 
-        await this.Indexer.RunAsync(context, MAILBOX, refreshMode, async () => await this.SignInAsync(folderToWaitFor, beforeOpening), TOKEN);
+        await this.Indexer.RunAsync(context, mailbox, refreshMode, async () => await this.SignInAsync(folderToWaitFor, beforeOpening), TOKEN);
         this.Commands = this.Server.Commands;
         this.EmbeddedTexts = this.embeddings.Texts.ToList();
     }

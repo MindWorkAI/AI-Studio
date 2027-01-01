@@ -23,12 +23,14 @@ internal sealed record MailUndoPlan(IReadOnlyList<MailChangeStep> Steps, IReadOn
     /// moved it on since wants it there. A marked mail gets its flags back wherever it lies now, since
     /// they went along with it. Only those flags change which AI Studio had changed.<br/><br/>
     /// The journal knows a mail by its UID, which holds as long as the server does not number the
-    /// folder anew. Then, or when the mail went somewhere else, the index tells where it is.
+    /// folder anew. Then, or when the mail went somewhere else, the index tells where it is. It knows
+    /// nothing of deleted mails, though, so for them, the UID is all there is.
     /// </remarks>
     /// <param name="batches">What AI Studio had changed, with only those mails which are to change back.</param>
     /// <param name="places">Where these mails lie according to the index. One which is missing lies nowhere.</param>
     /// <param name="folders">The folders in which AI Studio may change mails.</param>
-    public static MailUndoPlan Create(IReadOnlyList<MailChangeBatch> batches, IReadOnlyList<MailPlaces> places, ChangeableMailFolders folders)
+    /// <param name="deletionFolder">The folder into which the undone change put the mails it deleted, or null when it deleted none or the folder is gone.</param>
+    public static MailUndoPlan Create(IReadOnlyList<MailChangeBatch> batches, IReadOnlyList<MailPlaces> places, ChangeableMailFolders folders, MailFolderRecord? deletionFolder)
     {
         var steps = new List<MailChangeStep>();
         var settled = new List<SettledMailUndo>();
@@ -37,7 +39,7 @@ internal sealed record MailUndoPlan(IReadOnlyList<MailChangeStep> Steps, IReadOn
         {
             var isMove = batch.Action.TargetFolderPath is not null;
             var folderPath = batch.Action.TargetFolderPath ?? batch.FolderPath;
-            var areUidsValid = folders.Find(folderPath)?.UidValidity == (isMove ? batch.TargetUidValidity : batch.UidValidity);
+            var areUidsValid = Find(folderPath)?.UidValidity == (isMove ? batch.TargetUidValidity : batch.UidValidity);
             var itemsByStep = new Dictionary<StepKey, List<MailChangeItem>>();
             var takenLocations = new HashSet<MailLocationRecord>();
             foreach (var entry in batch.Mails)
@@ -49,12 +51,12 @@ internal sealed record MailUndoPlan(IReadOnlyList<MailChangeStep> Steps, IReadOn
                 }
 
                 var mail = placesById.GetValueOrDefault(entry.MailId);
-                var knownLocations = (mail?.Locations ?? []).Where(location => isMove ? location.FolderPath == folderPath && folders.Find(folderPath) is not null : folders.Find(location.FolderPath) is not null).ToList();
+                var knownLocations = (mail?.Locations ?? []).Where(location => (!isMove || location.FolderPath == folderPath) && Find(location.FolderPath) is not null).ToList();
                 var notedUid = !areUidsValid ? null : isMove ? entry.NewUid : entry.Uid;
                 var notedLocation = knownLocations.Find(location => location.FolderPath == folderPath && location.Uid == notedUid);
                 if (notedLocation is null && knownLocations.Count is 0 && notedUid is null)
                 {
-                    settled.Add(new(batch.Id, entry, folders.Find(folderPath) is null ? GetReasonWithoutFolder(folderPath) : MailChangeResult.NOT_FOUND));
+                    settled.Add(new(batch.Id, entry, Find(folderPath) is null ? GetReasonWithoutFolder(folderPath) : MailChangeResult.NOT_FOUND));
                     continue;
                 }
 
@@ -84,10 +86,12 @@ internal sealed record MailUndoPlan(IReadOnlyList<MailChangeStep> Steps, IReadOn
                 }
             }
 
-            steps.AddRange(itemsByStep.Select(step => new MailChangeStep(step.Key.FolderPath, folders.Find(step.Key.FolderPath)!.UidValidity, step.Key.Action, step.Value, batch.Id)));
+            steps.AddRange(itemsByStep.Select(step => new MailChangeStep(step.Key.FolderPath, Find(step.Key.FolderPath)!.UidValidity, step.Key.Action, step.Value, batch.Id)));
         }
 
         return new(steps, settled);
+
+        MailFolderRecord? Find(string path) => folders.Find(path) ?? (deletionFolder?.Path == path ? deletionFolder : null);
 
         MailChangeResult GetReasonWithoutFolder(string path) => folders.IsOffLimits(path) ? MailChangeResult.OUTSIDE_ROOT : MailChangeResult.FOLDER_MISSING;
     }

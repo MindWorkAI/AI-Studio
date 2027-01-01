@@ -126,6 +126,9 @@ internal static class MailChangeResults
         MailboxChangeStatus.CONNECTION_FAILED => "The connection to the mail server failed.",
         MailboxChangeStatus.MOVING_NOT_SUPPORTED => "The mail server cannot move single mails safely.",
         MailboxChangeStatus.TARGET_NOT_AVAILABLE => "Mails cannot be moved into the target folder, e.g., because it no longer exists on the mail server.",
+        MailboxChangeStatus.DELETION_FOLDER_NOT_CHOSEN => "The settings of the mailbox do not name the folder for deleted mails yet, which has to be the trash in this mailbox.",
+        MailboxChangeStatus.DELETION_FOLDER_MISSING => "The folder for deleted mails no longer exists on the mail server.",
+        MailboxChangeStatus.DELETION_FOLDER_UNSUITABLE => "The folder which the settings of the mailbox name for deleted mails cannot take them.",
         MailboxChangeStatus.SERVER_REFUSED => "The mail server reported an error, e.g., because the mailbox is full.",
         _ => "The mailbox or its index cannot be reached right now.",
     };

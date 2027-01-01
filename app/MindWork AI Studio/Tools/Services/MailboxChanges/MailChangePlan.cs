@@ -18,7 +18,12 @@ internal sealed record MailChangePlan(IReadOnlyList<MailChangeStep> Steps, IRead
     /// <remarks>
     /// Marking a mail applies wherever it lies. Moving takes it out of one folder only: out of the one the
     /// user picked it from, or else out of the inbox, and out of a virtual folder only when it lies nowhere
-    /// else. Copies in other folders were put there on purpose.
+    /// else. Copies in other folders were put there on purpose.<br/><br/>
+    /// Deleting a mail takes it out of every folder it lies in, or else the AI would still find it; when the
+    /// user picked it from certain folders, out of these only. Here as well, a virtual folder counts only when
+    /// the mail lies nowhere else: it may show the mail in the folder for deleted mails, too, and taking it
+    /// out there would move it once more. Where the mail still lies afterward, the server tells, cf.
+    /// MailboxChangeRun, so the plan does not say.
     /// </remarks>
     /// <param name="mailIds">The mails, each once.</param>
     /// <param name="places">Where the mails lie. One which is missing lies nowhere.</param>
@@ -42,7 +47,13 @@ internal sealed record MailChangePlan(IReadOnlyList<MailChangeStep> Steps, IRead
             }
 
             var changeableLocations = mail.Locations.Where(location => folders.Find(location.FolderPath) is not null).ToList();
-            var locations = action.TargetFolderPath is { } targetFolderPath ? PickSource(changeableLocations, targetFolderPath, folders, sourceFolderPaths) : changeableLocations;
+            var locations = action switch
+            {
+                { IsDeletion: true } => PickSourcesToDeleteFrom(changeableLocations, folders, sourceFolderPaths),
+                { TargetFolderPath: { } targetFolderPath } => PickSource(changeableLocations, targetFolderPath, folders, sourceFolderPaths),
+                _ => changeableLocations,
+            };
+
             if (locations.Count is 0)
             {
                 settled[mailId] = mail.Locations.Any(location => location.FolderPath == action.TargetFolderPath)
@@ -56,7 +67,7 @@ internal sealed record MailChangePlan(IReadOnlyList<MailChangeStep> Steps, IRead
                 alreadyDoneMailIds.Add(mailId);
 
             var leavesIndex = LeavesIndex(mail, locations, action, folders, receivedSince);
-            var liesElsewhere = action.TargetFolderPath is not null && changeableLocations.Any(location =>
+            var liesElsewhere = action is { IsDeletion: false, TargetFolderPath: not null } && changeableLocations.Any(location =>
                 location.FolderPath != locations[0].FolderPath && location.FolderPath != action.TargetFolderPath && !ChangeableMailFolders.IsVirtual(folders.Find(location.FolderPath)!));
 
             foreach (var location in locations)
@@ -79,7 +90,7 @@ internal sealed record MailChangePlan(IReadOnlyList<MailChangeStep> Steps, IRead
     /// <param name="flags">The flags of the mail.</param>
     /// <param name="action">What becomes of the mail.</param>
     public static bool IsFulfilled(MailFlags flags, MailChangeAction action) =>
-        action.TargetFolderPath is null && (action.SetSeen ?? flags.IsSeen) == flags.IsSeen && (action.SetFlagged ?? flags.IsFlagged) == flags.IsFlagged;
+        !action.MovesMails && (action.SetSeen ?? flags.IsSeen) == flags.IsSeen && (action.SetFlagged ?? flags.IsFlagged) == flags.IsFlagged;
 
     /// <summary>
     /// Whether the index holds a mail in a folder: it is recent enough, or flagged, or a draft.
@@ -97,7 +108,13 @@ internal sealed record MailChangePlan(IReadOnlyList<MailChangeStep> Steps, IRead
         return receivedAt.UtcDateTime.Date >= since.UtcDateTime.Date;
     }
 
-    private static List<MailLocationRecord> PickSource(IReadOnlyList<MailLocationRecord> locations, string targetFolderPath, ChangeableMailFolders folders, IReadOnlyCollection<string>? sourceFolderPaths)
+    private static List<MailLocationRecord> PickSourcesToDeleteFrom(IReadOnlyList<MailLocationRecord> locations, ChangeableMailFolders folders, IReadOnlyCollection<string>? sourceFolderPaths)
+    {
+        var sources = locations.Where(location => !ChangeableMailFolders.IsVirtual(folders.Find(location.FolderPath)!) && sourceFolderPaths?.Contains(location.FolderPath) is not false).ToList();
+        return sources.Count > 0 ? sources : PickSource(locations, null, folders, sourceFolderPaths);
+    }
+
+    private static List<MailLocationRecord> PickSource(IReadOnlyList<MailLocationRecord> locations, string? targetFolderPath, ChangeableMailFolders folders, IReadOnlyCollection<string>? sourceFolderPaths)
     {
         var sourceFolderPath = locations
             .Select(location => location.FolderPath)
@@ -120,7 +137,7 @@ internal sealed record MailChangePlan(IReadOnlyList<MailChangeStep> Steps, IRead
 
     private static bool LeavesIndex(MailPlaces mail, IReadOnlyList<MailLocationRecord> changedLocations, MailChangeAction action, ChangeableMailFolders folders, DateTimeOffset? receivedSince)
     {
-        if (action.TargetFolderPath is null && action.SetFlagged is not false)
+        if (action.IsDeletion || (!action.MovesMails && action.SetFlagged is not false))
             return false;
 
         if (mail.Locations.Count > changedLocations.Count)

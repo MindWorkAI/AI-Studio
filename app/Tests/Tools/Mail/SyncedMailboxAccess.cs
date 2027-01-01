@@ -26,7 +26,12 @@ internal sealed class SyncedMailboxAccess(MailboxSync sync) : IMailboxAccess
     /// <summary>
     /// How often somebody asked for a sync without waiting for it. Nobody carries it out.
     /// </summary>
-    public int RequestedSyncs { get; private set; }
+    public int RequestedSyncs => this.RequestedSyncIds.Count;
+
+    /// <summary>
+    /// The mailboxes somebody asked a sync for in this way.
+    /// </summary>
+    public List<string> RequestedSyncIds { get; } = [];
 
     public async Task<MailboxLeaseResult<T>> UseMailboxConnectionAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxLease, Task<T>> useAsync, CancellationToken stopToken)
     {
@@ -44,7 +49,9 @@ internal sealed class SyncedMailboxAccess(MailboxSync sync) : IMailboxAccess
 
     public Task<bool> RequestMailboxSyncAsync(string mailboxId)
     {
-        this.RequestedSyncs += this.AllowsSync ? 1 : 0;
+        if (this.AllowsSync)
+            this.RequestedSyncIds.Add(mailboxId);
+
         return Task.FromResult(this.AllowsSync);
     }
 

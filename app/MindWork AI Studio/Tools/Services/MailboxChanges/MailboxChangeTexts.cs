@@ -20,6 +20,7 @@ internal static class MailboxChangeTexts
     /// <param name="action">What the AI did.</param>
     public static string DescribeAction(MailChangeAction action) => action switch
     {
+        { IsDeletion: true, TargetFolderPath: { } folderPath } => string.Format(TB("Deleted, and kept in the folder '{0}'"), folderPath),
         { TargetFolderPath: { } folderPath } => string.Format(TB("Moved into the folder '{0}'"), folderPath),
         { SetSeen: true, SetFlagged: true } => TB("Marked as read and flagged"),
         { SetSeen: true, SetFlagged: false } => TB("Marked as read, and the flag removed"),
@@ -80,9 +81,9 @@ internal static class MailboxChangeTexts
     {
         var lines = new List<string>
         {
-            action.TargetFolderPath is null
-                ? TB("Should AI Studio mark these mails again the way they were before?")
-                : TB("Should AI Studio move these mails back into the folders they came from?"),
+            action.MovesMails
+                ? TB("Should AI Studio move these mails back into the folders they came from?")
+                : TB("Should AI Studio mark these mails again the way they were before?"),
             string.Empty,
             $"- {string.Format(TB("Mails: {0}"), Number(preview.MailCount))}",
         };
@@ -138,6 +139,9 @@ internal static class MailboxChangeTexts
         MailboxChangeStatus.CONNECTION_FAILED => TB("The connection to the mail server failed."),
         MailboxChangeStatus.MOVING_NOT_SUPPORTED => TB("The mail server cannot move single mails safely."),
         MailboxChangeStatus.TARGET_NOT_AVAILABLE => TB("The mails cannot be moved into this folder, e.g., because it no longer exists on the mail server."),
+        MailboxChangeStatus.DELETION_FOLDER_NOT_CHOSEN => TB("The mail server has a folder which shows all mails, so the mails which the AI deletes have to go into the trash. The settings of the mailbox do not name the trash yet."),
+        MailboxChangeStatus.DELETION_FOLDER_MISSING => TB("The folder for deleted mails no longer exists on the mail server. The settings of the mailbox can name another one."),
+        MailboxChangeStatus.DELETION_FOLDER_UNSUITABLE => TB("The folder for deleted mails cannot take them, e.g., because AI Studio indexes it. The settings of the mailbox can name another one."),
         MailboxChangeStatus.SERVER_REFUSED => TB("The mail server reported an error, e.g., because the mailbox is full."),
         _ => TB("The mailbox or its index cannot be reached right now."),
     };

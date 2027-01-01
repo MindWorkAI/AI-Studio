@@ -61,6 +61,21 @@ public enum MailboxChangeStatus
     TARGET_NOT_AVAILABLE,
 
     /// <summary>
+    /// The user has to choose the folder for deleted mails first, cf. MailDeletionFolder.NeedsChoice. Nothing was deleted.
+    /// </summary>
+    DELETION_FOLDER_NOT_CHOSEN,
+
+    /// <summary>
+    /// The folder for deleted mails is gone. Unless it went while mails moved there, nothing was deleted.
+    /// </summary>
+    DELETION_FOLDER_MISSING,
+
+    /// <summary>
+    /// The chosen folder cannot take the deleted mails, cf. MailDeletionFolder.IsSuitable. Nothing was deleted.
+    /// </summary>
+    DELETION_FOLDER_UNSUITABLE,
+
+    /// <summary>
     /// The server answered a command with an error, e.g., since the mailbox is full.
     /// </summary>
     SERVER_REFUSED,

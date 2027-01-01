@@ -12,7 +12,8 @@ namespace AIStudio.Tools.Mail;
 /// </remarks>
 /// <param name="RootFolders">The folders to which the mailboxes of the account are limited. One with the whole account names none.</param>
 /// <param name="DeletionFolders">The folders chosen for deleted mails. A mailbox without a choice names none, cf. MailDeletionFolder.</param>
-public sealed record MailAccount(IReadOnlyList<string> RootFolders, IReadOnlyList<string> DeletionFolders)
+/// <param name="OtherMailboxIds">The ids of the other mailboxes of the account.</param>
+public sealed record MailAccount(IReadOnlyList<string> RootFolders, IReadOnlyList<string> DeletionFolders, IReadOnlyList<string> OtherMailboxIds)
 {
     /// <summary>
     /// Reads what the settings say about the account of a mailbox.
@@ -22,8 +23,9 @@ public sealed record MailAccount(IReadOnlyList<string> RootFolders, IReadOnlyLis
     /// <returns>The account.</returns>
     public static MailAccount Of(DataSourceMailbox mailbox, IEnumerable<DataSourceMailbox> mailboxes)
     {
-        var entries = mailboxes.Where(otherMailbox => otherMailbox.Id != mailbox.Id && IsSameAccount(mailbox, otherMailbox)).Append(mailbox).ToList();
-        return new(GetPaths(entries.Select(entry => entry.RootFolder)), GetPaths(entries.Select(entry => entry.DeletionFolder)));
+        var otherEntries = mailboxes.Where(otherMailbox => otherMailbox.Id != mailbox.Id && IsSameAccount(mailbox, otherMailbox)).ToList();
+        var entries = otherEntries.Append(mailbox).ToList();
+        return new(GetPaths(entries.Select(entry => entry.RootFolder)), GetPaths(entries.Select(entry => entry.DeletionFolder)), otherEntries.Select(entry => entry.Id).ToList());
     }
 
     /// <summary>

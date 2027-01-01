@@ -26,6 +26,11 @@ public sealed record MailChangeAction
     public bool IsDeletion { get; private init; }
 
     /// <summary>
+    /// Whether the mails go into another folder, rather than get other flags.
+    /// </summary>
+    public bool MovesMails => this.IsDeletion || this.TargetFolderPath is not null;
+
+    /// <summary>
     /// Changes the flags of mails.
     /// </summary>
     /// <param name="setSeen">Whether they count as read from now on, or null to leave that as it is.</param>

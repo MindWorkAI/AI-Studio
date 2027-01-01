@@ -116,6 +116,7 @@ public sealed class MailDeletionFolderTests
         {
             Assert.That(account.RootFolders, Is.EqualTo(new[] { "INBOX", "Projekte/Prüfung" }), "The settings given count, not the stored ones of the same mailbox.");
             Assert.That(account.DeletionFolders, Is.EqualTo(new[] { "Gelöscht", "Papierkorb" }));
+            Assert.That(account.OtherMailboxIds, Is.EqualTo(new[] { "1", "2" }));
         }
     }
 

@@ -2,6 +2,7 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.Databases;
 using AIStudio.Tools.Databases.IndexStore;
 using AIStudio.Tools.Databases.ProvenanceStore;
+using AIStudio.Tools.Mail;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.Indexing;
 using AIStudio.Tools.Services.MailboxChanges;
@@ -27,6 +28,11 @@ internal sealed class ChangeableMailbox : IAsyncDisposable
     /// What a server offers which copies mails, and removes them from their old folder afterward.
     /// </summary>
     public const string WITHOUT_MOVE = MailboxSync.CAPABILITIES + " UIDPLUS";
+
+    /// <summary>
+    /// The id of a second mailbox of the same account, cf. AddOtherMailboxAsync.
+    /// </summary>
+    public const string OTHER_MAILBOX_ID = "c41b7e52-8f0d-4d3a-a6c9-1b5e7d2f4a80";
 
     private static readonly CancellationToken TOKEN = CancellationToken.None;
 
@@ -55,6 +61,11 @@ internal sealed class ChangeableMailbox : IAsyncDisposable
     public Guid ChatId { get; } = Guid.NewGuid();
 
     public LogRecorder Log => this.log;
+
+    /// <summary>
+    /// The folder AI Studio created for deleted mails. It has to exist by now.
+    /// </summary>
+    public ScriptedMailFolder DeletedMails => this.Sync.Mailbox.Folders.Single(folder => folder.Name == MailDeletionFolder.DEFAULT_NAME);
 
     /// <summary>
     /// Whether AI Studio can note the changes.
@@ -88,6 +99,23 @@ internal sealed class ChangeableMailbox : IAsyncDisposable
     /// Syncs the mailbox once, as at the interval.
     /// </summary>
     public Task SyncAsync() => this.Sync.RunAsync(DataSourceEmbeddingRefreshMode.HASH_CHECK);
+
+    /// <summary>
+    /// Adds a second mailbox of the same account, with an index of its own, and syncs it. It uses the folder for deleted mails which AI Studio creates.
+    /// </summary>
+    /// <param name="change">Takes the settings of the first mailbox, and returns those of the second one, or null to keep them.</param>
+    public async Task AddOtherMailboxAsync(Func<DataSourceMailbox, DataSourceMailbox>? change = null)
+    {
+        var settings = this.Sync.Configured!.Value with { Num = 2, Id = OTHER_MAILBOX_ID, Name = "Second test mailbox", DeletionFolder = string.Empty };
+        this.Sync.Settings.ConfigurationData.Mailboxes.Add(change?.Invoke(settings) ?? settings);
+        await this.Sync.Store.Client.UpsertDataSourceAsync(OTHER_MAILBOX_ID, "MAILBOX", MailboxSync.EmbeddingProvider.Id, "signature", string.Empty, 0, TOKEN);
+        await this.SyncOtherMailboxAsync();
+    }
+
+    /// <summary>
+    /// Syncs the second mailbox once, as at the interval.
+    /// </summary>
+    public Task SyncOtherMailboxAsync() => this.Sync.RunAsync(DataSourceEmbeddingRefreshMode.HASH_CHECK, otherMailbox: this.Sync.Settings.ConfigurationData.Mailboxes.Single(mailbox => mailbox.Id == OTHER_MAILBOX_ID));
 
     /// <summary>
     /// Changes mails.
@@ -150,11 +178,19 @@ internal sealed class ChangeableMailbox : IAsyncDisposable
     /// Whether the index holds in every folder exactly those mails which lie there on the server, with their flags.
     /// </summary>
     /// <param name="folders">The folders.</param>
-    public async Task AssertIndexFitsAsync(params ScriptedMailFolder[] folders)
+    public Task AssertIndexFitsAsync(params ScriptedMailFolder[] folders) => this.AssertIndexFitsAsync(MailboxSync.MAILBOX_ID, folders);
+
+    /// <summary>
+    /// Whether the same holds for the index of the second mailbox.
+    /// </summary>
+    /// <param name="folders">The folders.</param>
+    public Task AssertOtherIndexFitsAsync(params ScriptedMailFolder[] folders) => this.AssertIndexFitsAsync(OTHER_MAILBOX_ID, folders);
+
+    private async Task AssertIndexFitsAsync(string mailboxId, IEnumerable<ScriptedMailFolder> folders)
     {
         foreach (var folder in folders)
         {
-            var stored = await this.Sync.Store.Client.GetMailLocationsAsync(MailboxSync.MAILBOX_ID, folder.Name, TOKEN);
+            var stored = await this.Sync.Store.Client.GetMailLocationsAsync(mailboxId, folder.Name, TOKEN);
             var expected = folder.Mails.ToDictionary(mail => mail.Uid, mail => new MailFlags(mail.Flags.Contains(@"\Seen"), mail.Flags.Contains(@"\Flagged"), mail.Flags.Contains(@"\Answered")));
             Assert.That(stored, Is.EquivalentTo(expected), $"The index knows how the folder '{folder.Name}' stands.");
         }

@@ -131,21 +131,29 @@ public sealed partial class MailboxChangeService
         var startedAt = Stopwatch.GetTimestamp();
         var status = await this.WorkThroughLeasesAsync(run, stopToken);
         var isSyncRequested = run.NeedsSync && await this.mailboxAccess.RequestMailboxSyncAsync(change.MailboxId);
+
+        // Their indexes forgot the deleted mails, but learn only from a sync where a mail lies again, or what went on in folders this mailbox does not have:
+        if (change.Action.IsDeletion && run.IsNoted)
+            foreach (var mailboxId in run.OtherMailboxIds)
+                await this.mailboxAccess.RequestMailboxSyncAsync(mailboxId);
+
         var outcome = new MailboxChangeOutcome(status, run.IsNoted ? change.Id : null, run.GetResults(), run.LeftIndexCount, run.ElsewhereCount, isSyncRequested);
         this.logger.LogInformation(
-            "Change {ChangeId} in mailbox '{MailboxId}' ended with {Status} after {Seconds:F1} seconds. IsUndo={IsUndo}, IsMove={IsMove}, Mails={MailCount}, Changed={ChangedCount}, AlreadyDone={AlreadyDoneCount}, NotReached={NotReachedCount}, Uncertain={UncertainCount}, LeftIndex={LeftIndexCount}.",
+            "Change {ChangeId} in mailbox '{MailboxId}' ended with {Status} after {Seconds:F1} seconds. IsUndo={IsUndo}, IsMove={IsMove}, IsDeletion={IsDeletion}, Mails={MailCount}, Changed={ChangedCount}, AlreadyDone={AlreadyDoneCount}, NotReached={NotReachedCount}, Uncertain={UncertainCount}, LeftIndex={LeftIndexCount}, Elsewhere={ElsewhereCount}.",
             change.Id,
             change.MailboxId,
             status,
             Stopwatch.GetElapsedTime(startedAt).TotalSeconds,
             change.UndoesChangeId is not null,
-            change.Action.TargetFolderPath is not null,
+            change.Action.MovesMails,
+            change.Action.IsDeletion,
             outcome.Results.Count,
             outcome.Count(MailChangeResult.CHANGED),
             outcome.Count(MailChangeResult.ALREADY_DONE),
             outcome.Count(MailChangeResult.NOT_REACHED),
             outcome.Count(MailChangeResult.UNCERTAIN),
-            outcome.LeftIndexCount);
+            outcome.LeftIndexCount,
+            outcome.ElsewhereCount);
 
         return outcome;
     }

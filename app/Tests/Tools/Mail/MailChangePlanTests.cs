@@ -55,6 +55,32 @@ public sealed class MailChangePlanTests
     public bool OnlyAnotherFolderOfTheUserCountsAsElsewhere(string folderPaths) =>
         Plan(MailChangeAction.MoveTo("Prüfung März"), Mail(folderPaths.Split('|'))).Steps.Single().Items.Single().LiesElsewhere;
 
+    /// <remarks>
+    /// Or else the AI would still find the mail. A virtual folder may show it in the folder for deleted mails as well, so taking it out there could move it a second time.
+    /// </remarks>
+    [TestCase("INBOX|Archiv/2025|Alle Nachrichten", null, ExpectedResult = "INBOX|Archiv/2025")]
+    [TestCase("Alle Nachrichten", null, ExpectedResult = "Alle Nachrichten")]
+    [TestCase("INBOX|Archiv/2025", "Archiv/2025", ExpectedResult = "Archiv/2025")]
+    [TestCase("INBOX|Alle Nachrichten", "Alle Nachrichten", ExpectedResult = "Alle Nachrichten")]
+    [TestCase("INBOX", "Archiv/2025", ExpectedResult = "NOT_FOUND")]
+    [TestCase("Papierkorb", null, ExpectedResult = "NOT_FOUND")]
+    public string ADeletedMailLeavesEveryFolderItWasPickedFrom(string folderPaths, string? sourceFolderPath)
+    {
+        var plan = Plan(MailChangeAction.Delete(), Mail(folderPaths.Split('|')), sourceFolderPath);
+        return plan.Steps.Count is 0 ? plan.Settled[MAIL_ID].ToString() : string.Join('|', plan.Steps.Select(step => step.FolderPath));
+    }
+
+    [Test]
+    public void ADeletionIsNeverTakenForDoneWhateverTheFlags()
+    {
+        var plan = Plan(MailChangeAction.Delete(), Mail(["INBOX"], RECEIVED_SINCE.AddYears(-1), true));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(plan.AlreadyDoneMailIds, Is.Empty);
+            Assert.That(plan.Steps.Single().Items.Single().LeavesIndex, Is.False, "That a deleted mail leaves the index is no news.");
+        }
+    }
+
     [Test]
     public void MarkingReachesEveryFolder()
     {

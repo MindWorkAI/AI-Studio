@@ -50,6 +50,13 @@ internal sealed partial class ScriptedMailbox(string capabilities)
     public bool RefusesSubscriptions { get; set; }
 
     /// <summary>
+    /// Whether the server lets nobody create a folder.
+    /// </summary>
+    public bool RefusesNewFolders { get; set; }
+
+    public IReadOnlyList<ScriptedMailFolder> Folders => this.folders;
+
+    /// <summary>
     /// The names of the folders somebody subscribed to. A server keeps them apart from the folders, so a name may outlast its folder.
     /// </summary>
     public IEnumerable<string> SubscribedFolders => this.subscribedFolders.Keys;
@@ -179,6 +186,9 @@ internal sealed partial class ScriptedMailbox(string capabilities)
         server.Answer("CREATE ", command =>
         {
             this.BeforeChange?.Invoke(command);
+            if (this.RefusesNewFolders)
+                return ["NO [NOPERM] Not allowed"];
+
             if (this.Find(command) is not null)
                 return ["NO [ALREADYEXISTS] The folder exists"];
 
