@@ -28,8 +28,12 @@ public sealed class AgentMaterialStore(AgentStorage storage, ILogger<AgentMateri
     /// </summary>
     public const int PAGE_SIZE = 16_000;
 
+    /// <summary>
+    /// The extension of the file with the text of a material.
+    /// </summary>
+    public const string TEXT_EXTENSION = ".md";
+
     private const string DIRECTORY_NAME = "materials";
-    private const string TEXT_EXTENSION = ".md";
     private const string PASSAGES_EXTENSION = ".passages.json";
     private const string METADATA_EXTENSION = ".json";
 

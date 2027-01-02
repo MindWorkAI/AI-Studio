@@ -6,6 +6,7 @@ using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.AgentMode;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
@@ -85,6 +86,8 @@ internal static class ToolsOfTheApp
             new SearchLiteratureTool(scholarlyDatabases, settingsManager, null!, NullLogger<SearchLiteratureTool>.Instance),
             new ReadPaperTool(scholarlyDatabases, null!, settingsManager, toolSettingsService, null!, null!, null!, NullLogger<ReadPaperTool>.Instance),
             new SearchToolsTool(),
+            new ReadMaterialTool(settingsManager, null!, null!),
+            new ListMaterialsTool(settingsManager, null!, null!),
         ];
     }
 

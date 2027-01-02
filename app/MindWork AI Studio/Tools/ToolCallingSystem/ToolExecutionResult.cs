@@ -101,6 +101,15 @@ public sealed class ToolExecutionResult
     public bool WebAddressesCountAsGiven { get; init; } = true;
 
     /// <summary>
+    /// Further web addresses which count as given to the model, as request keys, see WebAddresses.CreateRequestKey.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which returns what another one found before, see ReadMaterialTool. Its text may hold addresses which a
+    /// model wrote, so WebAddressesCountAsGiven is false, and these are the ones known to come from a tool.
+    /// </remarks>
+    public IReadOnlyCollection<string> WebAddressesFromTools { get; init; } = [];
+
+    /// <summary>
     /// Files the chat keeps as attachments of the question the answer belongs to, such as a whole document.
     /// </summary>
     /// <remarks>

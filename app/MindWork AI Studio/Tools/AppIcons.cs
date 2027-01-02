@@ -1346,6 +1346,12 @@ public static class AppIcons
     /// <summary>Marks the tool that computes with vectors.</summary>
     public const string TOOL_LINEAR_ALGEBRA = LucideIcons.MOVE_3D;
 
+    /// <summary>Marks the tool with which an agent lists the materials of its task.</summary>
+    public const string TOOL_LIST_MATERIALS = LucideIcons.FILE_STACK;
+
+    /// <summary>Marks the tool with which an agent reads a material of its task.</summary>
+    public const string TOOL_READ_MATERIAL = LucideIcons.BOOK_OPEN_TEXT;
+
     /// <summary>Marks the tool that reads the stored results of calculations.</summary>
     public const string TOOL_READ_RESULT = LucideIcons.FILE_DIGIT;
 

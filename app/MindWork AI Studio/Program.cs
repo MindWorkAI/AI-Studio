@@ -37,6 +37,7 @@ using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.AgentMode;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
@@ -283,6 +284,8 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, ReadPaperTool>();
         builder.Services.AddSingleton<IToolCollection, ScientificLiteratureToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, SearchToolsTool>();
+        builder.Services.AddSingleton<IToolImplementation, ReadMaterialTool>();
+        builder.Services.AddSingleton<IToolImplementation, ListMaterialsTool>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();
