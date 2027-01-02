@@ -54,7 +54,7 @@ public sealed class CheckMailTrustToolTests
             Assert.That(json["mail_id"]!.GetValue<string>(), Is.EqualTo(mail.MailId));
             Assert.That(json["subject"]!.GetValue<string>(), Is.EqualTo("You won"));
             Assert.That(json["from"]!.GetValue<string>(), Is.EqualTo("Jane <jane@partner.example>"));
-            Assert.That(json["level"]!.GetValue<string>(), Is.EqualTo("PROBABLY_FRAUD"));
+            Assert.That(json["warning_level"]!.GetValue<string>(), Is.EqualTo("PROBABLY_FRAUD"));
             Assert.That(json["reasons"]!.AsArray().Select(reason => reason!.GetValue<string>()), Is.EqualTo(new[] { "The mail wants your password." }));
             Assert.That(json["findings"]!["noticed"]!.ToJsonString(), Does.Contain("evil.example"));
             Assert.That(json.ContainsKey("issues"), Is.False);
@@ -120,9 +120,9 @@ public sealed class CheckMailTrustToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(json.ContainsKey("level"), Is.False);
+            Assert.That(json.ContainsKey("warning_level"), Is.False);
             Assert.That(json["findings"]!["user_wrote_to_sender_before"]!.GetValue<string>(), Is.EqualTo("no"));
-            Assert.That(Issues(json), Is.EqualTo(new[] { "None of the AI models configured in AI Studio may read this mail, so nobody rated its content.", "Going by the findings alone, the level is UNCLEAR or worse." }));
+            Assert.That(Issues(json), Is.EqualTo(new[] { "None of the AI models configured in AI Studio may read this mail, so nobody rated its content.", "Going by the findings alone, the warning level is UNCLEAR or worse." }));
         }
     }
 
