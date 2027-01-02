@@ -26,6 +26,33 @@ public static class AppIcons
     /// <summary>Shows or hides advanced or expert settings.</summary>
     public const string ADVANCED_SETTINGS = LucideIcons.SLIDERS_HORIZONTAL;
 
+    /// <summary>Marks the agent team for office work.</summary>
+    public const string AGENT_BUSINESS_TEAM = LucideIcons.BRIEFCASE_BUSINESS;
+
+    /// <summary>Marks the role of an agent team which compares and judges what the others found.</summary>
+    public const string AGENT_ROLE_ANALYSIS = LucideIcons.CHART_NO_AXES_COMBINED;
+
+    /// <summary>Marks the role of an agent team which computes.</summary>
+    public const string AGENT_ROLE_CALCULATION = LucideIcons.CALCULATOR;
+
+    /// <summary>Marks the role of an agent team which hands out the work.</summary>
+    public const string AGENT_ROLE_COORDINATION = LucideIcons.WAYPOINTS;
+
+    /// <summary>Marks the role of an agent team which makes the plan.</summary>
+    public const string AGENT_ROLE_PLANNING = LucideIcons.MAP;
+
+    /// <summary>Marks the role of an agent team which sorts mails.</summary>
+    public const string AGENT_ROLE_PROCESSING = LucideIcons.MAIL_CHECK;
+
+    /// <summary>Marks the role of an agent team which finds things out.</summary>
+    public const string AGENT_ROLE_RESEARCH = LucideIcons.TELESCOPE;
+
+    /// <summary>Marks the role of an agent team which checks the result.</summary>
+    public const string AGENT_ROLE_REVIEW = LucideIcons.CLIPBOARD_CHECK;
+
+    /// <summary>Marks the role of an agent team which writes the result.</summary>
+    public const string AGENT_ROLE_WRITING = LucideIcons.SQUARE_PEN;
+
     /// <summary>Marks the AI, such as its role in a chat.</summary>
     public const string AI = LucideIcons.SPARKLES;
 

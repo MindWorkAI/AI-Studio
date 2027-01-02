@@ -178,5 +178,6 @@ orleans.codegen.cs
 /runtime/gen/
 
 # Ignore what a failing snapshot test leaves behind for comparison:
+/app/Tests/Agents/Harnesses/AgentTeamSnapshot.actual.txt
 /app/Tests/Models/Corpus/CapabilitySnapshot.actual.txt
 /app/Tests/Tools/ToolCalling/ToolSystemSnapshot.actual.txt
