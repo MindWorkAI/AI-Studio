@@ -71,6 +71,7 @@ public sealed class AppUserAgentTests
     [TestCase(AIStudio.Tools.Components.AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS, "AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS")]
     [TestCase(AIStudio.Tools.Components.AI_TASK_DOCUMENT_TEMPLATE_FILLING, "AI_TASK_DOCUMENT_TEMPLATE_FILLING")]
     [TestCase(AIStudio.Tools.Components.AI_TASK_IMAGE_DESCRIPTION, "AI_TASK_IMAGE_DESCRIPTION")]
+    [TestCase(AIStudio.Tools.Components.AI_TASK_MAIL_TRUST, "AI_TASK_MAIL_TRUST")]
     public void AnAITaskIsNamedAsAnAITask(AIStudio.Tools.Components component, string expectedName)
     {
         Assert.That(AppUserAgent.ForComponent(component), Is.EqualTo($"{AppUserAgent.BASE} Component/{expectedName}"));

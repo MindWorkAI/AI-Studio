@@ -89,6 +89,15 @@ public sealed class AITaskMinimumConfidenceTests
         Assert.That(AIStudio.Tools.ComponentsExtensions.MinimumConfidence(AIStudio.Tools.Components.AI_TASK_IMAGE_DESCRIPTION, settingsManager), Is.EqualTo(ConfidenceLevel.HIGH), "The description of images has no preselection switch, so nothing may turn its minimum off.");
     }
 
+    [Test]
+    public void TheCheckOfMailsAlwaysAppliesItsMinimum()
+    {
+        var settingsManager = CreateSettingsManager();
+        settingsManager.ConfigurationData.MailTrust.MinimumProviderConfidence = ConfidenceLevel.HIGH;
+
+        Assert.That(AIStudio.Tools.ComponentsExtensions.MinimumConfidence(AIStudio.Tools.Components.AI_TASK_MAIL_TRUST, settingsManager), Is.EqualTo(ConfidenceLevel.HIGH), "The check of mails has no preselection switch, so nothing may turn its minimum off.");
+    }
+
     private static void AssertMinimumFollowsPreselection(SettingsManager settingsManager, AIStudio.Tools.Components component, Action<bool> setPreselection)
     {
         setPreselection(false);

@@ -8,6 +8,7 @@ using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.DocumentTemplateFilling;
 using AIStudio.AIOperations.ImageDescription;
 using AIStudio.AIOperations.ImageQuestion;
+using AIStudio.AIOperations.MailTrust;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.AIOperations.TextContentCleaning;
@@ -371,6 +372,8 @@ internal sealed class Program
         builder.Services.AddSingleton<IAIOperation<ImageDescriptionRequest, ImageDescriptionResult>>(services => services.GetRequiredService<ImageDescriptionOperation>());
         builder.Services.AddSingleton<ImageQuestionOperation>();
         builder.Services.AddSingleton<IAIOperation<ImageQuestionRequest, ImageQuestionResult>>(services => services.GetRequiredService<ImageQuestionOperation>());
+        builder.Services.AddSingleton<MailTrustOperation>();
+        builder.Services.AddSingleton<IAIOperation<MailTrustRequest, MailTrustResult>>(services => services.GetRequiredService<MailTrustOperation>());
         builder.Services.AddSingleton<ImageDescriptionService>();
         builder.Services.AddSingleton<AttachedImageService>();
         builder.Services.AddSingleton<DocumentTemplateStructureService>();

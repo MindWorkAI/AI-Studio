@@ -509,6 +509,10 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         ManagedConfiguration.TryProcessConfiguration(x => x.ImageDescription, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.ImageDescription, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
 
+        // Config: checking mails for warning signs
+        ManagedConfiguration.TryProcessConfiguration(x => x.MailTrust, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.MailTrust, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+
         // Config: the agent team
         this.ProcessAgentModeSettings(settingsTable, dryRun);
 

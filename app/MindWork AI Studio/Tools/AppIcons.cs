@@ -842,6 +842,9 @@ public static class AppIcons
     /// <summary>Shows a mail from the user's mailboxes.</summary>
     public const string MAIL_SHOW = LucideIcons.MAIL_OPEN;
 
+    /// <summary>Checks a mail for warning signs of a fraud, as the AI task, the tool, and the button do.</summary>
+    public const string MAIL_TRUST = LucideIcons.MAIL_QUESTION_MARK;
+
     /// <summary>Lets you pick items by hand, such as the available data sources.</summary>
     public const string MANUAL_SELECTION = LucideIcons.MOUSE_POINTER_CLICK;
 

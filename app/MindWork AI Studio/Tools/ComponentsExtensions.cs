@@ -138,6 +138,7 @@ public static class ComponentsExtensions
             Components.AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS => false,
             Components.AI_TASK_DOCUMENT_TEMPLATE_FILLING => false,
             Components.AI_TASK_IMAGE_DESCRIPTION => false,
+            Components.AI_TASK_MAIL_TRUST => false,
             Components.META_ASSISTANT => false,
         
             _ => true,
@@ -254,6 +255,9 @@ public static class ComponentsExtensions
 
             // Without a switch for its preselection, and for every provider which describes an image, see DataImageDescription:
             Components.AI_TASK_IMAGE_DESCRIPTION => settingsManager.ConfigurationData.ImageDescription.MinimumProviderConfidence,
+
+            // Without a switch for its preselection, and for every provider which checks a mail, see DataMailTrust:
+            Components.AI_TASK_MAIL_TRUST => settingsManager.ConfigurationData.MailTrust.MinimumProviderConfidence,
 
             _ => default,
         };

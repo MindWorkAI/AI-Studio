@@ -3003,6 +3003,28 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataImageDescription.PreselectedProvider.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataImageDescription.MinimumProviderConfidence.AllowUserOverride"] = true
 
+-- Configure the AI task which checks a mail for warning signs of a fraud, e.g., phishing. AI Studio
+-- first looks by itself at the sender, the links, and the attachments; then a model reads the mail and
+-- rates it. A mail is checked only when the user asks for it, or when the AI of a chat or an agent does
+-- so through the tool check_mail_trust of the collection mailboxes, see DataTools above.
+-- The AI task needs the preview features for local RAG and mailboxes, see DataApp.EnabledPreviewFeatures.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Configure a dedicated provider which checks the mails.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the provider
+-- selected in the chat checks the mail, or else the app-wide default. Each of them receives the mail,
+-- so a provider below the confidence level which the user set for the mailbox never checks one.
+-- CONFIG["SETTINGS"]["DataMailTrust.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of every provider which checks a mail, also of those AI Studio
+-- falls back to. The level of the mailbox applies in addition, and the higher of the two counts.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataMailTrust.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataMailTrust.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataMailTrust.MinimumProviderConfidence.AllowUserOverride"] = true
+
 -- Configure the agent team: several AI agents which work on a larger task together. They plan it,
 -- wait until the user approved the plan, do the work, and check the result.
 -- The agent team is part of a preview feature: enable PRE_AGENT_MODE_2027 through
