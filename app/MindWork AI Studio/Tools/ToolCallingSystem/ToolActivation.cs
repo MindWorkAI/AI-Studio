@@ -29,7 +29,9 @@ public enum ToolActivation
     /// For a tool which serves the conversation itself instead of the user, such as Search Tools, with
     /// which the model finds its other tools. Nobody selects it, nobody switches it off by its ID, and
     /// no list of tools names it. A selection which names it all the same does not run it: the registry
-    /// knows the tool, but leaves offering it to the harness which needs it.
+    /// knows the tool, but leaves offering it to the harness which needs it. The control tools of an agent
+    /// are of this kind as well: the registry offers them to a thread whose harness names them, see
+    /// IToolHarness.ControlToolIds.
     /// </remarks>
     HARNESS,
 }

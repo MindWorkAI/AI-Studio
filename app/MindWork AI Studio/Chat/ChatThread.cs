@@ -315,6 +315,12 @@ public sealed record ChatThread
     public ToolCallingPolicy? RuntimeToolCallingPolicy { get; set; }
 
     /// <summary>
+    /// Who drives this thread and decides which single tools its model gets, such as the run of an agent, or null where the selection alone counts.
+    /// </summary>
+    [JsonIgnore]
+    public IToolHarness? RuntimeToolHarness { get; set; }
+
+    /// <summary>
     /// The name of the assistant plugin running this thread, or empty for any other component.
     /// </summary>
     [JsonIgnore]
