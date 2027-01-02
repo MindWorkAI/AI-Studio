@@ -52,6 +52,13 @@ public sealed class AgentHarnessRegistry
     /// <returns>The team in the language of the app, or null when there is none with this ID, e.g., since its plugin is gone.</returns>
     public AgentHarnessDefinition? Find(string harnessId) => this.harnesses.FirstOrDefault(entry => entry.Key == harnessId).Value?.GetDefinition();
 
+    /// <summary>
+    /// Finds the team a new task starts with.
+    /// </summary>
+    /// <param name="harnessId">The ID the settings name, see DataAgentMode.DefaultHarnessId.</param>
+    /// <returns>The team with this ID, or else the default of the app. Null only when not even that one exists.</returns>
+    public AgentHarnessDefinition? FindDefault(string harnessId) => this.Find(harnessId) ?? this.Find(AgentHarnessIds.BUSINESS_TEAM);
+
     private List<KeyValuePair<string, IAgentHarness>> Collect()
     {
         var collected = new List<KeyValuePair<string, IAgentHarness>>();

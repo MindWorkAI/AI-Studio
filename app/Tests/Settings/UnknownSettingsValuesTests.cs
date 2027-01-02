@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
+using AIStudio.Agents.Sessions;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.Assistants.Agenda;
 using AIStudio.Assistants.BatchProcessing;
@@ -101,6 +102,9 @@ public sealed class UnknownSettingsValuesTests
         typeof(SendBehavior),
         typeof(SendToChatDataSourceBehavior),
         typeof(UnfilledFieldsBehavior),
+
+        // The agent team. With an unknown level, a team gets the smallest budget:
+        typeof(AgentBudgetLevel),
 
         // The choices of single assistants. The ERI assistant only writes them into the specification of a server:
         typeof(AllowedLLMProviders),

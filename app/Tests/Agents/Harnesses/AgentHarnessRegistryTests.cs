@@ -105,6 +105,18 @@ public sealed class AgentHarnessRegistryTests
     }
 
     [Test]
+    public void ATaskStartsWithTheDefaultOfTheAppWhenTheChosenTeamIsGone()
+    {
+        var registry = CreateRegistry(new PluginSource(new Harness(SingleRoleTeam), new Harness(() => With(SingleRoleTeam(), id: AgentHarnessIds.BUSINESS_TEAM))));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.FindDefault("test_team")!.Id, Is.EqualTo("test_team"));
+            Assert.That(registry.FindDefault("gone")!.Id, Is.EqualTo(AgentHarnessIds.BUSINESS_TEAM));
+        }
+    }
+
+    [Test]
     public void ATeamComesAndGoesWithItsPlugin()
     {
         var source = new PluginSource();

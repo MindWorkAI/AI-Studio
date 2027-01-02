@@ -279,4 +279,9 @@ public sealed class Data
     public DataI18N I18N { get; set; } = new(x => x.I18N);
 
     public DataTools Tools { get; set; } = new(x => x.Tools);
+
+    /// <summary>
+    /// Gets the managed settings of the agent team.
+    /// </summary>
+    public DataAgentMode AgentMode { get; set; } = new(x => x.AgentMode);
 }

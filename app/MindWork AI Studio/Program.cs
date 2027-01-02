@@ -312,6 +312,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IAgentHarnessSource, CodeAgentHarnessSource>();
         builder.Services.AddSingleton<AgentHarnessRegistry>();
         builder.Services.AddSingleton<AgentTeamReadinessService>();
+        builder.Services.AddSingleton<AgentRoleProviderResolver>();
         builder.Services.AddSingleton<BeyondFactsLabStore>();
         builder.Services.AddSingleton<BflConversationService>();
         builder.Services.AddSingleton<BflWorkStateGenerator>();

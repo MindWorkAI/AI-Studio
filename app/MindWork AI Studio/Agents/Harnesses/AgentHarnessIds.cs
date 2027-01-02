@@ -10,6 +10,11 @@ namespace AIStudio.Agents.Harnesses;
 public static class AgentHarnessIds
 {
     /// <summary>
+    /// The team for office work, which comes with the app and is the default.
+    /// </summary>
+    public const string BUSINESS_TEAM = "business_team";
+
+    /// <summary>
     /// What an ID has to look like, for the log.
     /// </summary>
     public const string RULE = "An ID begins with a letter and has up to 64 lowercase letters from a to z, digits, and underscores.";
