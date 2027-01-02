@@ -16,4 +16,12 @@ public sealed record MailTrustAssessment(MailTrustFacts Facts, MailTrustRating? 
     /// The level the user sees. Without a model, nothing speaks for a mail, but what AI Studio found out may suffice to speak against it.
     /// </summary>
     public MailTrustLevel? ShownLevel => this.Level ?? (MailTrustLimits.BestLevelFor(this.Facts) is >= MailTrustLevel.SUSPICIOUS and var level ? level : null);
+
+    /// <summary>
+    /// Chooses between what a new check found out and what was known before. An earlier rating counts for more than the facts of a check which brought none.
+    /// </summary>
+    /// <param name="checkedNow">What the new check found out, or null for nothing.</param>
+    /// <param name="knownBefore">What was known before, or null for nothing.</param>
+    /// <returns>What to show about the mail, or null when nothing is known.</returns>
+    public static MailTrustAssessment? Prefer(MailTrustAssessment? checkedNow, MailTrustAssessment? knownBefore) => checkedNow is { Rating: not null } || knownBefore is null ? checkedNow : knownBefore;
 }

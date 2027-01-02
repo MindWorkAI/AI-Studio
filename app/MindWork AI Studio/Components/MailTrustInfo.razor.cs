@@ -1,4 +1,4 @@
-using AIStudio.AIOperations;
+using AIStudio.Dialogs;
 using AIStudio.Tools.Mail.Trust;
 
 using Microsoft.AspNetCore.Components;
@@ -6,10 +6,10 @@ using Microsoft.AspNetCore.Components;
 namespace AIStudio.Components;
 
 /// <summary>
-/// Shows how clearly a mail shows warning signs of a fraud, and checks it once the user asks for that.
+/// Shows how clearly a mail shows warning signs of a fraud, and opens the dialog which has the details and checks the mail.
 /// </summary>
 /// <remarks>
-/// A click only opens the card, which names who would receive the mail; the check starts with a second one. Whoever shows
+/// A click only opens the dialog, which names who would receive the mail; the check starts with a second one. Whoever shows
 /// this reads the known ratings, many at once in a list, and hears about a new one through Event.MAIL_TRUST_RATED. Give the
 /// component the mail as its key, so that it never carries the outcome of one mail over to another.
 /// </remarks>
@@ -40,33 +40,14 @@ public partial class MailTrustInfo : MSGComponentBase
     public bool ShowsLabel { get; set; }
 
     [Inject]
-    private MailTrustService MailTrustService { get; init; } = null!;
-
-    [Inject]
-    private ILogger<MailTrustInfo> Logger { get; init; } = null!;
-
-    private bool isCardOpen;
-
-    private bool isChecking;
+    private IDialogService DialogService { get; init; } = null!;
 
     /// <summary>
-    /// Why the last check brought no rating, or empty.
+    /// The last check the user started here, until the parent knows something newer. It goes on when the user closes the dialog.
     /// </summary>
-    private string notice = string.Empty;
-
-    /// <summary>
-    /// The provider of the chat when the card opened, so that the mail goes to whom the card names.
-    /// </summary>
-    private string? chatProviderId;
-
-    private AIOperationProviderChoice? recipient;
+    private Task<MailTrustOutcome>? lastCheck;
 
     private MailTrustAssessment? lastGivenAssessment;
-
-    /// <summary>
-    /// What the last check found out, until the parent knows something newer.
-    /// </summary>
-    private MailTrustAssessment? checkedAssessment;
 
     #region Overrides of ComponentBase
 
@@ -75,8 +56,8 @@ public partial class MailTrustInfo : MSGComponentBase
         if (!ReferenceEquals(this.Assessment, this.lastGivenAssessment))
         {
             this.lastGivenAssessment = this.Assessment;
-            this.checkedAssessment = null;
-            this.notice = string.Empty;
+            if (!this.IsChecking)
+                this.lastCheck = null;
         }
 
         await base.OnParametersSetAsync();
@@ -84,10 +65,9 @@ public partial class MailTrustInfo : MSGComponentBase
 
     #endregion
 
-    /// <remarks>
-    /// An earlier rating counts for more than the facts of a check which brought none.
-    /// </remarks>
-    private MailTrustAssessment? ShownAssessment => this.checkedAssessment is { Rating: not null } || this.Assessment is null ? this.checkedAssessment : this.Assessment;
+    private bool IsChecking => this.lastCheck is { IsCompleted: false };
+
+    private MailTrustAssessment? ShownAssessment => MailTrustAssessment.Prefer(this.lastCheck is { IsCompletedSuccessfully: true } check ? check.Result.Assessment : null, this.Assessment);
 
     private MailTrustLevel? ShownLevel => this.ShownAssessment?.ShownLevel;
 
@@ -97,42 +77,12 @@ public partial class MailTrustInfo : MSGComponentBase
 
     private string Description => this.ShownLevel is { } level ? string.Format(T("Check for warning signs: {0}"), level.Label) : T("Check this mail for warning signs of a fraud");
 
-    private void ToggleCard()
+    private async Task OpenDialogAsync()
     {
-        this.isCardOpen = !this.isCardOpen;
-        if (!this.isCardOpen || this.isChecking)
-            return;
+        await MailTrustDialog.OpenDialogAsync(this.DialogService, this.Mail, this.ShownAssessment, this.ChatProviderIdFunc?.Invoke(), this.IsChecking ? this.lastCheck : null, startedCheck => this.lastCheck = startedCheck);
 
-        this.chatProviderId = this.ChatProviderIdFunc?.Invoke();
-        this.recipient = this.MailTrustService.FindMailbox(this.Mail.MailboxId) is { } mailbox ? this.MailTrustService.PreviewProvider(this.chatProviderId, mailbox) : null;
-        this.notice = this.recipient is null ? MailTrustIssue.MAIL_NOT_FOUND.Explanation : string.Empty;
-    }
-
-    /// <remarks>
-    /// Nobody can cancel the check: whoever closes the mail or leaves the chat meanwhile finds the rating there later on.
-    /// </remarks>
-    private async Task CheckAsync()
-    {
-        this.isChecking = true;
-        this.notice = string.Empty;
-        try
-        {
-            var outcome = await this.MailTrustService.CheckAsync(this.Mail, this.chatProviderId, usesKnownRating: false, parentScope: null, CancellationToken.None);
-            this.checkedAssessment = outcome.Assessment;
-            this.notice = outcome.ProviderMessage.Length > 0 ? $"{outcome.Issue.Explanation} {outcome.ProviderMessage}" : outcome.Issue.Explanation;
-
-            // Asking again would change nothing:
-            if (outcome.Issue is MailTrustIssue.OWN_MAIL or MailTrustIssue.MAIL_NOT_FOUND)
-                this.recipient = null;
-        }
-        catch (Exception exception)
-        {
-            this.Logger.LogError(exception, "Failed to check a mail for warning signs.");
-            this.notice = T("AI Studio could not check the mail because of an unexpected error. The log file has the details.");
-        }
-        finally
-        {
-            this.isChecking = false;
-        }
+        // Blazor renders again once this method ends, and the user may have closed the dialog while the check still runs:
+        if (this.lastCheck is { } check)
+            await Task.WhenAny(check);
     }
 }

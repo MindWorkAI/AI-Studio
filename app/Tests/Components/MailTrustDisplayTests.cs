@@ -62,7 +62,7 @@ public sealed class MailTrustDisplayTests
     }
 
     [Test]
-    public async Task ACardNamesWhoReceivesTheMailBeforeAnythingIsSent()
+    public async Task TheDialogNamesWhoReceivesTheMailBeforeAnythingIsSent()
     {
         const string CHAT_PROVIDER_ID = "22222222-2222-2222-2222-222222222222";
         this.mailbox.AddProvider(CHAT_PROVIDER_ID, LLMProviders.SELF_HOSTED);
@@ -73,18 +73,19 @@ public sealed class MailTrustDisplayTests
         parameters[nameof(SourcesList.ChatProviderIdFunc)] = () => CHAT_PROVIDER_ID;
         await this.renderer.RenderAsync<SourcesList>(parameters, async () =>
         {
-            await this.OpenCardAsync();
-            var cardBefore = TextOf(await this.renderer.RenderPopoverAsync());
+            var dialog = await this.OpenDialogAsync();
+            var textBefore = TextOf(await dialog.RenderAsync());
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(cardBefore, Does.Contain("For the check, AI Studio sends the mail to the model 'test-model' of the provider 'Instance 2'."));
-                Assert.That(cardBefore, Does.Contain("Check this mail").And.Not.Contain("What AI Studio found out"));
-                Assert.That(this.mailbox.Operation.Requests, Is.Empty, "The first click only opens the card.");
+                Assert.That(dialog.Title, Is.EqualTo("Warning signs of a fraud"));
+                Assert.That(textBefore, Does.Contain("For the check, AI Studio sends the mail to the model 'test-model' of the provider 'Instance 2'."));
+                Assert.That(textBefore, Does.Contain("Check this mail").And.Not.Contain("What AI Studio found out"));
+                Assert.That(this.mailbox.Operation.Requests, Is.Empty, "The first click only opens the dialog.");
             }
 
             await this.CheckAsync();
-            var cardAfter = await this.renderer.RenderPopoverAsync();
-            var text = TextOf(cardAfter);
+            var html = await dialog.RenderAsync();
+            var text = TextOf(html);
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(this.mailbox.Operation.ProviderIds, Is.EqualTo(new[] { CHAT_PROVIDER_ID }));
@@ -92,7 +93,7 @@ public sealed class MailTrustDisplayTests
                 Assert.That(text, Does.Contain("The mail wants your password."));
                 Assert.That(text, Does.Contain("by the model 'test-model' of the provider 'Instance 2'"));
                 Assert.That(text, Does.Contain("The rating may be wrong").And.Contain("Check again"));
-                Assert.That(cardAfter, Does.Not.Contain("<a "), "A model which read the mail wrote the reasons.");
+                Assert.That(html, Does.Not.Contain("<a "), "A model which read the mail wrote the reasons.");
             }
         });
     }
@@ -136,7 +137,7 @@ public sealed class MailTrustDisplayTests
     /// The user hears that the mail goes nowhere, and still learns what AI Studio found out by itself.
     /// </summary>
     [Test]
-    public async Task WithoutAProviderTheCardShowsOnlyTheFindings()
+    public async Task WithoutAProviderTheDialogShowsOnlyTheFindings()
     {
         this.mailbox.Settings.ConfigurationData.Providers.Clear();
         var mail = await this.mailbox.StoreAsync("prize", "jane@p\u0430rtner.example");
@@ -153,7 +154,7 @@ public sealed class MailTrustDisplayTests
     }
 
     [Test]
-    public async Task TheCardSaysWhenTheFindingsWeighMoreThanTheModel()
+    public async Task TheDialogSaysWhenTheFindingsWeighMoreThanTheModel()
     {
         this.Answer(MailTrustLevel.NO_WARNING_SIGNS, "The mail only confirms an appointment.");
         var text = await this.CheckInListAsync(await this.mailbox.StoreAsync("appointment", STRANGER));
@@ -188,9 +189,11 @@ public sealed class MailTrustDisplayTests
         var html = await this.renderer.RenderAsync<MailViewer>(new() { [nameof(MailViewer.Loader)] = loader, [nameof(MailViewer.Location)] = mail }, async () =>
         {
             var label = this.renderer.Find<MudButton>().First(button => button.StartIcon == AppIcons.MAIL_TRUST);
-            await label.OnClick.InvokeAsync();
-            Assert.That(TextOf(await this.renderer.RenderPopoverAsync()), Does.Contain("'Instance 1'"), "Without a chat, the default of the app checks the mail.");
+            var dialog = this.renderer.OpenDialog(() => label.OnClick.InvokeAsync());
+            await dialog.WaitUntilLoadedAsync();
+            Assert.That(TextOf(await dialog.RenderAsync()), Does.Contain("'Instance 1'"), "Without a chat, the default of the app checks the mail.");
             await this.CheckAsync();
+            await dialog.CloseAsync();
         });
 
         using (Assert.EnterMultipleScope())
@@ -202,6 +205,47 @@ public sealed class MailTrustDisplayTests
         Assert.That(TextOf(await this.renderer.RenderAsync<MailViewer>(new() { [nameof(MailViewer.Loader)] = loader })), Does.Not.Contain("warning signs"));
     }
 
+    /// <summary>
+    /// A model may take a while, so the user closes the dialog, looks again, and then reads on elsewhere.
+    /// </summary>
+    [Test]
+    public async Task ACheckGoesOnWhenTheUserClosesTheDialog()
+    {
+        var modelAnswers = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        this.mailbox.Answer = () =>
+        {
+            modelAnswers.Task.Wait(TimeSpan.FromSeconds(30));
+            return MailTrustResult.Answered(MailTrustLevel.SUSPICIOUS, ["It is in a hurry."]);
+        };
+
+        var mail = await this.mailbox.StoreAsync("prize", STRANGER);
+        await this.renderer.RenderAsync<SourcesList>(ParametersOf(SourceOf(mail)), async () =>
+        {
+            var dialog = await this.OpenDialogAsync();
+            await dialog.RenderAsync();
+            var check = this.CheckAsync();
+            Assert.That(TextOf(await dialog.RenderAsync()), Does.Contain("AI Studio is checking the mail."));
+
+            var closing = dialog.CloseAsync();
+            var button = this.renderer.Find<MudIconButton>().Single(button => button.Icon is AppIcons.MAIL_TRUST);
+            var reopened = this.renderer.OpenDialog(() => button.OnClick.InvokeAsync());
+            Assert.That(TextOf(await reopened.RenderAsync()), Does.Contain("AI Studio is checking the mail."), "The running check is not forgotten.");
+
+            modelAnswers.SetResult();
+            await check;
+            await closing;
+            await reopened.WaitUntilLoadedAsync();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(TextOf(await reopened.RenderAsync()), Does.Contain("It is in a hurry.").And.Not.Contain("AI Studio is checking the mail."));
+                Assert.That(this.mailbox.Operation.Requests, Has.Count.EqualTo(1));
+            }
+
+            await reopened.CloseAsync();
+            await this.WaitForAsync("Check for warning signs: Suspicious");
+        });
+    }
+
     private IEnumerable<string?> Descriptions => this.renderer.Find<MudTooltip>().Select(tooltip => tooltip.Text).Where(text => text?.Contains("warning signs", StringComparison.Ordinal) is true);
 
     private void Answer(MailTrustLevel level, params string[] reasons) => this.mailbox.Answer = () => MailTrustResult.Answered(level, reasons.Length > 0 ? reasons : ["A reason."]);
@@ -210,22 +254,31 @@ public sealed class MailTrustDisplayTests
 
     private static Dictionary<string, object?> ParametersOf(params Source[] sources) => new() { [nameof(SourcesList.Sources)] = sources.ToList() };
 
-    private Task OpenCardAsync() => this.renderer.Find<MudIconButton>().Single(button => button.Icon is AppIcons.MAIL_TRUST or AppIcons.MAIL_TRUST_SUSPICIOUS).OnClick.InvokeAsync();
-
-    private Task CheckAsync() => this.renderer.Find<MailTrustCard>()[^1].OnCheck.InvokeAsync();
+    private async Task<OpenedDialog> OpenDialogAsync()
+    {
+        var button = this.renderer.Find<MudIconButton>().Single(button => button.Icon is AppIcons.MAIL_TRUST or AppIcons.MAIL_TRUST_SUSPICIOUS);
+        var dialog = this.renderer.OpenDialog(() => button.OnClick.InvokeAsync());
+        await dialog.WaitUntilLoadedAsync();
+        return dialog;
+    }
 
     /// <summary>
-    /// Has a mail checked from the list of the sources, and returns what the card says afterward.
+    /// Clicks the button which starts a check, in the dialog rendered last.
+    /// </summary>
+    private Task CheckAsync() => this.renderer.Find<MudButton>().Last(button => button.Variant is Variant.Filled && button.StartIcon == AppIcons.MAIL_TRUST).OnClick.InvokeAsync();
+
+    /// <summary>
+    /// Has a mail checked from the list of the sources, and returns what the dialog says afterward.
     /// </summary>
     private async Task<string> CheckInListAsync(SourceMailLocation mail)
     {
         var text = string.Empty;
         await this.renderer.RenderAsync<SourcesList>(ParametersOf(SourceOf(mail)), async () =>
         {
-            await this.OpenCardAsync();
-            await this.renderer.RenderPopoverAsync();
+            var dialog = await this.OpenDialogAsync();
+            await dialog.RenderAsync();
             await this.CheckAsync();
-            text = TextOf(await this.renderer.RenderPopoverAsync());
+            text = TextOf(await dialog.RenderAsync());
         });
 
         return text;

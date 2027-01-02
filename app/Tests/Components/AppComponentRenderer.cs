@@ -37,6 +37,7 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     private readonly RustService rustService;
     private readonly ServiceProvider services;
     private readonly HtmlRenderer renderer;
+    private TestDataSourceDialog dialog = new();
 
     /// <param name="webImages">Loads the images of mails from the web, or null for the one of the app, which refuses the server of a test.</param>
     /// <param name="mailMarkings">Reads how mails are marked, or null for the one of the app, which finds no index in a test.</param>
@@ -67,7 +68,8 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton<NavigationManager, NoNavigation>()
             .AddSingleton<IComponentActivator>(this.recorder)
             .AddMudServices(configuration => configuration.PopoverOptions.CheckForPopoverProvider = false)
-            .AddMudMarkdownServices();
+            .AddMudMarkdownServices()
+            .AddSingleton(this.CreateDialogService());
 
         if (mailboxChanges is not null)
             serviceCollection.AddSingleton(mailboxChanges);
@@ -113,17 +115,23 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     });
 
     /// <summary>
-    /// Renders the content of the popover which is open in the component rendered last. Without a browser, MudBlazor shows none by itself.
+    /// Opens a dialog the way the user does. Without a browser, MudBlazor shows none by itself.
     /// </summary>
     /// <remarks>
-    /// Call it again to see what changed. The components of each call follow those of the calls before, see Find.
+    /// Call it during RenderAsync. Components within the dialog follow those of the page, see Find.
     /// </remarks>
-    /// <returns>The HTML of the content.</returns>
-    public async Task<string> RenderPopoverAsync()
+    /// <param name="openAsync">What the user does to open the dialog. It ends once the dialog is closed.</param>
+    /// <returns>The opened dialog.</returns>
+    public OpenedDialog OpenDialog(Func<Task> openAsync)
     {
-        var content = this.Find<MudPopover>().Single(popover => popover.Open).ChildContent;
-        return (await this.renderer.RenderComponentAsync<PopoverContent>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(PopoverContent.ChildContent)] = content }))).ToHtmlString();
+        this.dialog = new();
+        var closed = openAsync();
+        var host = this.renderer.BeginRenderingComponent<DialogHost>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DialogHost.Dialog)] = this.dialog }));
+        var content = this.Find<MudDialog>()[^1];
+        return new(this.dialog, host, closed, () => this.RenderContentAsync(content.DialogContent, content.DialogActions));
     }
+
+    private async Task<string> RenderContentAsync(params RenderFragment?[] parts) => (await this.renderer.RenderComponentAsync<Content>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(Content.Parts)] = parts }))).ToHtmlString();
 
     /// <summary>
     /// Finds the components of a type which the component rendered last is made of, in the order they appeared.
@@ -149,6 +157,11 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
         this.runtime.Dispose();
     }
 
+    /// <remarks>
+    /// A component keeps its dialog service, while each dialog of a test is another one.
+    /// </remarks>
+    private IDialogService CreateDialogService() => TestDataSourceDialog.Create<IDialogService>((method, arguments) => method.Invoke(this.dialog.Service, arguments));
+
     [GeneratedRegex("<[^>]*>")]
     private static partial Regex Tags();
 
@@ -171,14 +184,42 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     }
 
     /// <summary>
-    /// Shows the content of a popover.
+    /// Shows parts of another component.
     /// </summary>
-    private sealed class PopoverContent : ComponentBase
+    private sealed class Content : ComponentBase
     {
         [Parameter]
-        public RenderFragment? ChildContent { get; set; }
+        public RenderFragment?[] Parts { get; set; } = [];
 
-        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, this.ChildContent);
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            foreach (var part in this.Parts)
+                builder.AddContent(0, part);
+        }
+    }
+
+    /// <summary>
+    /// Shows the dialog which a component opened, with the parameters it gave it.
+    /// </summary>
+    private sealed class DialogHost : ComponentBase
+    {
+        [Parameter]
+        public TestDataSourceDialog Dialog { get; set; } = null!;
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<CascadingValue<IMudDialogInstance>>(0);
+            builder.AddComponentParameter(1, nameof(CascadingValue<IMudDialogInstance>.Value), this.Dialog.Instance);
+            builder.AddComponentParameter(2, nameof(CascadingValue<IMudDialogInstance>.ChildContent), (RenderFragment)(content =>
+            {
+                content.OpenComponent(0, this.Dialog.ComponentType!);
+                foreach (var (name, value) in this.Dialog.Parameters!)
+                    content.AddComponentParameter(1, name, value);
+
+                content.CloseComponent();
+            }));
+            builder.CloseComponent();
+        }
     }
 
     /// <summary>
