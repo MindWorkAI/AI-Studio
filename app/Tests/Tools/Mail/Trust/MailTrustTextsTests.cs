@@ -1,5 +1,7 @@
 using AIStudio.Tools.Mail.Trust;
 
+using MudBlazor;
+
 namespace AIStudio.Tests.Tools.Mail.Trust;
 
 /// <summary>
@@ -22,6 +24,12 @@ public sealed class MailTrustTextsTests
             Assert.That(levels.Select(level => level.Icon), Is.Unique, "Not everybody can tell the colors apart.");
         }
     }
+
+    /// <summary>
+    /// People read green as an all-clear, which a stranger must not get.
+    /// </summary>
+    [Test]
+    public void OnlyTheBestLevelIsGreen() => Assert.That(Enum.GetValues<MailTrustLevel>().Where(level => level.Color is Color.Success), Is.EqualTo(new[] { MailTrustLevel.NO_WARNING_SIGNS }));
 
     [Test]
     public void EachWarningNamesWhatItIsAboutAndAHintStaysSilent([Values] MailTrustSignalKind kind)

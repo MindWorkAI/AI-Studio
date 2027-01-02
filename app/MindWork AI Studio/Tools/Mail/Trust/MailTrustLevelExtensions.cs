@@ -49,9 +49,12 @@ public static class MailTrustLevelExtensions
             _ => AppIcons.MAIL_TRUST_UNCLEAR,
         };
 
+        /// <summary>
+        /// The color of the icon. Only the best level is green, since people read green as an all-clear: it takes a sender whom the server confirmed and the user wrote to.
+        /// </summary>
         public Color Color => level switch
         {
-            MailTrustLevel.NO_WARNING_SIGNS or MailTrustLevel.HARDLY_ANY_WARNING_SIGNS => Color.Success,
+            MailTrustLevel.NO_WARNING_SIGNS => Color.Success,
             MailTrustLevel.SUSPICIOUS => Color.Warning,
             MailTrustLevel.PROBABLY_FRAUD => Color.Error,
 

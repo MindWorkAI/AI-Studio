@@ -13,7 +13,7 @@ public static class MailAuthenticityExtensions
         /// </summary>
         public string Explanation => authenticity switch
         {
-            MailAuthenticity.CONFIRMED => TA("Your mail server confirmed that the mail comes from the domain of the sender."),
+            MailAuthenticity.CONFIRMED => TA("Your mail server confirmed that the mail comes from the domain of the sender. This does not tell whether the sender is honest, since fraudsters have domains of their own as well."),
             MailAuthenticity.FAILED => TA("According to your mail server, the mail does not meet the rules of the domain it claims to come from. This also happens to harmless mails, for example, when they were forwarded or come from a mailing list."),
 
             _ => TA("Your mail server says nothing reliable about whether the mail comes from the domain of the sender. Many harmless mails are like this, especially internal ones."),
