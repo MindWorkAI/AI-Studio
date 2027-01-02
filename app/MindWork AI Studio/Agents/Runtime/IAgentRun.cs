@@ -48,6 +48,10 @@ public interface IAgentRun : IToolHarness
     /// <summary>
     /// Takes the report with which the run ends.
     /// </summary>
+    /// <remarks>
+    /// Where the flow leads on from the role by itself, e.g., from whoever hands out the work to the review, AI Studio
+    /// starts the next station after this report. No tool does so, and the flow says how often it may happen.
+    /// </remarks>
     /// <param name="report">The report.</param>
     /// <param name="token">The cancellation token.</param>
     public Task SubmitReportAsync(AgentReport report, CancellationToken token);

@@ -206,6 +206,43 @@ The answers were recorded on 2027-01-01, and `OutputTokenUsageTests` holds short
 
 `ChatCompletionUsage.ToOutputTokenUsage` makes one number of these habits: when `total_tokens` exceeds the prompt and the completion together, the rest counts as written, too. The fields are read as `JsonElement`, so that a strange value costs only itself and never the text on the same line. Do the same for a field you add, and record a real answer first.
 
+## Control Tools
+
+In a chat, the selection of the user decides which tools the model gets. Nobody selects anything for the run of an agent, and its model needs tools which no user would look for, such as one which hands in a report. Such a caller puts an `IToolHarness` into `ChatThread.RuntimeToolHarness`, next to its policy. It is never stored with the chat either, and without one, an offer looks as it always did.
+
+- **`ControlToolIds`** names the tools with which the model steers the work itself. `ToolRegistry.GetOfferAsync` puts them before the tools of the task, in this order, and the tool search never hides them: a model which does not know how to hand in its report cannot end its work. Only tools with `ToolActivation.HARNESS` get in this way.
+- **`AllowedToolIds`** names every other tool the model may get, one by one. A selection always stands for whole collections, and this set picks the tools out of them, e.g., `mailbox_changes` without `delete_mails`. It also holds for the tools which offer themselves from the context of the chat. It selects nothing, so the tools have to be selected in the thread as well.
+
+**Nobody confirms a control tool**, whatever the settings say, since a run which has to ask before it may report would never end. Their calls do nothing outside the run, see `ToolApprovalPolicy`. Every other tool keeps its rules. Work which uses only some tools of a collection asks for its consent with `ToolRunConsentService.AskForToolsAsync`, which takes single tools: `AskAsync` would ask about the whole collection.
+
+### The Control Tools Of The Agent Team
+
+They derive from `AgentControlTool`, in `ToolCallingImplementations/AgentMode/`, and find their run through `IAgentRun`, which is the harness of its thread. The tools read and check what the model wrote; the run does what it asks for.
+
+| Tool | What the model does with it | What AI Studio sees to |
+|---|---|---|
+| `submit_plan` | Hands in the plan, and ends the run. | Numbers the steps. Only roles of the team which can work, and the review comes last. |
+| `ask_user` | Asks the user one question. | The user may leave the decision to the team. |
+| `delegate_tasks` | Has other roles do steps of the plan, side by side, and gets their reports. | Only roles to which the flow of the team has a handover, and only steps whose predecessors are settled. |
+| `update_plan_step` | Marks a step as done or open, or leaves it out. | A step is left out only with a reason, and never the review. |
+| `submit_report` | Hands in the result, and ends the run. | Whoever hands out the work reports it as done only when no step is open. |
+| `list_materials`, `read_material` | Finds and reads what the runs of a task left behind. | See below. |
+
+- **The flow of the team decides, not the prompt.** The user sees this flow before they start a team, so nothing else may happen. A task for a role without a handover, or for the review, is refused in the code, and the model reads why. `IAgentRun` states what the run itself owes, such as starting the review.
+- **Instructions and arguments fit the run.** `InstructionsFor` and `ParametersFor` name the roles which can work right now, so that the model never plans for a role whose tools are switched off.
+- **Restrictions go along with the content**, and only with it. What a report or a material demands of its readers, the run which reads it demands from then on. `list_materials` shows a run only the number of those materials which are stricter than the run itself, because a title may say too much already. `read_material` and `delegate_tasks` hand over nothing which the provider of the reader may not see.
+- **A search request is the way out**: a role which searches outside AI Studio gets exactly the text which the plan marks as one, and nothing else. It therefore starts without the restrictions of whoever hands it out. `AgentDelegation.IsApprovedWithPlan` says whether the user approved this very text with the plan; any other text needs an answer of its own.
+- **Every text which passes from one run to another** goes through the prompt injection filter. The tools filter the plan and the instructions. A report reaches the run as the model wrote it, since the user reads it as well, and the run filters it before it becomes a material.
+- **The results of `read_material` and `delegate_tasks` stay whole**, see "Large Results": both limit themselves.
+
+A new control tool also goes into `AgentControlTools`, which says as well which of them end a run. Every role needs one which does, see `AgentHarnessValidator`.
+
+### Which Tools A Role Gets
+
+A role of a team names single tools, never a collection, and only those in `AgentToolCatalog`, which holds what each of them lets a role do: read private content, search outside AI Studio, create files, or change something. AI Studio shows these rights to the user, and a team can neither add nor hide one.
+
+So **a new tool reaches no agent by itself**. `AgentToolCatalogTests` fails until somebody decided: the tool goes into the catalog and into the roles which need it, or into the list of the test, with the reason why no agent may have it. Leave it out when it only shows something in the chat, or when it asks before every call, since nobody would see either. `AgentTeamSnapshot.txt` shows in the review what changed for which role.
+
 ## Writing A Tool
 
 User-visible names, descriptions, and icons come from the implementation's own members, never from the definition — only those can be translated.
@@ -269,7 +306,7 @@ A tool which may keep the user waiting for minutes says how far it has got throu
 
 Most tools are selected: by the user, by the defaults of a component, by a chat template, or by the rules of an assistant. A tool whose use follows from the chat instead sets `Activation = ToolActivation.CONTEXT`. Nobody can select such a tool, so it appears in no selection. `ToolRegistry.GetCatalogAsync` leaves it out of every list built for a component, and `ToolRegistry.NormalizeSelection` drops it from a selection which names it anyway, such as the one of a chat template. The tool list of the app settings still shows it, so that the user or an organization can switch it off or raise the confidence it requires. Five tools work this way so far: `semantic_search`, `ask_about_attached_image`, see "Attached Images", `describe_document_template`, see "Creating Documents", and `read_result` and `show_result`, see "Stored Results".
 
-A tool which serves the conversation itself, and not a task of the user, sets `Activation = ToolActivation.HARNESS`. Nobody selects such a tool or switches it off, so it appears in no list at all, not even in the tool settings, and it can join no collection. The registry never offers it by itself either: whoever drives the conversation decides when the model gets it. So far, only `search_tools` works this way, see "Tool Search".
+A tool which serves the conversation itself, and not a task of the user, sets `Activation = ToolActivation.HARNESS`. Nobody selects such a tool or switches it off, so it appears in no list at all, not even in the tool settings, and it can join no collection. The registry never offers it by itself either: whoever drives the conversation decides when the model gets it. So far, these are `search_tools`, see "Tool Search", and the tools with which an agent steers its work, see "Control Tools".
 
 The registry takes every context tool of the component as a candidate and runs it through the same checks as a selected one. A tool which passes them is then asked what it offers in this request, through `IToolImplementation.ResolveFunctionAsync`. Most tools leave that method alone and offer the function they registered. A tool which has to know the chat first returns a function tailored to it, or null when it has nothing to offer, and is then left out of the request. Only the description and the parameters of the answer count; the name and the strict mode stay as registered, because the calls of the model find their tool by its name. A resolution which throws costs that one tool and no other.
 
@@ -321,9 +358,10 @@ Every tool of a request costs context: its description, its parameters, and its 
 **What the model gets**, from `ToolRegistry.GetOfferAsync` as a `ToolOffer`, in this order:
 
 1. `search_tools`,
-2. the tools which offer themselves from the context of the chat, since they are few and the chat calls for them,
-3. the tools the model loaded before in this chat, in the order of loading, so that a further one only makes the list longer,
-4. for Claude only, all others as deferred tools, see "Loading Tools During An Answer".
+2. the control tools of an agent, which a chat does not have, see "Control Tools",
+3. the tools which offer themselves from the context of the chat, since they are few and the chat calls for them,
+4. the tools the model loaded before in this chat, in the order of loading, so that a further one only makes the list longer,
+5. for Claude only, all others as deferred tools, see "Loading Tools During An Answer".
 
 `ToolOffer.Tools` holds every tool the model may call, loaded or not. `ToolsAtStart` is what the system prompt of the answer describes, and `ToolsInContext` what the model knows by now, which `ContextWindowRoom` counts.
 
@@ -1162,6 +1200,7 @@ Further fields, such as statistics, get a collection of their own, so that nobod
 - Add the `IToolImplementation` class, including its `GetDefinition()`.
 - Register the implementation in `Program.cs`.
 - When the tool belongs to a preview feature, return false from `IsAvailable` while the preview is switched off.
+- Decide whether an agent may have the tool, and which role, see "Which Tools A Role Gets".
 - Put every argument and setting name in a constant that the schema and the reading code share.
 - Set `MinimumProviderConfidence` to what the tool actually exposes. When each source of its content sets its own level, name the sources with `GetPerSourceConfidence`, see "Tool Collections".
 - When the tool only makes sense together with others, put them into a tool collection, and set the minimum provider confidence there.
