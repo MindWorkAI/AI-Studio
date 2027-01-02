@@ -11028,6 +11028,87 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T4021753957"] = "Show 
 -- Try again
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T557748474"] = "Try again"
 
+-- Going by the content alone, the AI model chose the level '{0}'. What AI Studio found out weighs more.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T1191629830"] = "Going by the content alone, the AI model chose the level '{0}'. What AI Studio found out weighs more."
+
+-- AI Studio cannot tell whether you wrote to the sender before, since it has no sent mails of this mailbox.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T1207758203"] = "AI Studio cannot tell whether you wrote to the sender before, since it has no sent mails of this mailbox."
+
+-- AI Studio cannot tell whether you wrote to the sender before, since it has no sent mails of this mailbox.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T1207758203::INFORMAL"] = "AI Studio cannot tell whether you wrote to the sender before, since it has no sent mails of this mailbox."
+
+-- In this mailbox, AI Studio finds no mail from you to the sender, apart from answers to this very mail.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T1310728741"] = "In this mailbox, AI Studio finds no mail from you to the sender, apart from answers to this very mail."
+
+-- In this mailbox, AI Studio finds no mail from you to the sender, apart from answers to this very mail.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T1310728741::INFORMAL"] = "In this mailbox, AI Studio finds no mail from you to the sender, apart from answers to this very mail."
+
+-- Check again
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T1365441743"] = "Check again"
+
+-- None of your AI models may read this mail: a model has to reach the confidence level of the mailbox and the one of the AI task for warning signs, which you find in the app settings. So AI Studio checks only the sender, the links, and the attachments, and sends the mail nowhere.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T1395743516"] = "None of your AI models may read this mail: a model has to reach the confidence level of the mailbox and the one of the AI task for warning signs, which you find in the app settings. So AI Studio checks only the sender, the links, and the attachments, and sends the mail nowhere."
+
+-- None of your AI models may read this mail: a model has to reach the confidence level of the mailbox and the one of the AI task for warning signs, which you find in the app settings. So AI Studio checks only the sender, the links, and the attachments, and sends the mail nowhere.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T1395743516::INFORMAL"] = "None of your AI models may read this mail: a model has to reach the confidence level of the mailbox and the one of the AI task for warning signs, which you find in the app settings. So AI Studio checks only the sender, the links, and the attachments, and sends the mail nowhere."
+
+-- Check this mail
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T1404944764"] = "Check this mail"
+
+-- For the check, AI Studio sends the mail to the model '{0}' of the provider '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T1935625023"] = "For the check, AI Studio sends the mail to the model '{0}' of the provider '{1}'."
+
+-- The mail is encrypted, so nobody could check its text, its links, and its attachments.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T2621405002"] = "The mail is encrypted, so nobody could check its text, its links, and its attachments."
+
+-- Warning signs of a fraud
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T2725203975"] = "Warning signs of a fraud"
+
+-- What AI Studio found out
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T3175072867"] = "What AI Studio found out"
+
+-- What the AI model says about it
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T3269961177"] = "What the AI model says about it"
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T3448155331"] = "Close"
+
+-- The rating may be wrong, so stay careful with unexpected mails.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T3804053846"] = "The rating may be wrong, so stay careful with unexpected mails."
+
+-- The rating may be wrong, so stay careful with unexpected mails.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T3804053846::INFORMAL"] = "The rating may be wrong, so stay careful with unexpected mails."
+
+-- AI Studio is checking the mail.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T465939355"] = "AI Studio is checking the mail."
+
+-- Rated on {0} by the model '{1}' of the provider '{2}'
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T565657681"] = "Rated on {0} by the model '{1}' of the provider '{2}'"
+
+-- You wrote to the sender before.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T744506613"] = "You wrote to the sender before."
+
+-- You wrote to the sender before.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T744506613::INFORMAL"] = "You wrote to the sender before."
+
+-- AI Studio first looks by itself at the sender, the links, and the attachments, and at what your mail server found out about the sender. Then an AI model reads the mail and rates it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T914676655"] = "AI Studio first looks by itself at the sender, the links, and the attachments, and at what your mail server found out about the sender. Then an AI model reads the mail and rates it."
+
+-- AI Studio first looks by itself at the sender, the links, and the attachments, and at what your mail server found out about the sender. Then an AI model reads the mail and rates it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTCARD::T914676655::INFORMAL"] = "AI Studio first looks by itself at the sender, the links, and the attachments, and at what your mail server found out about the sender. Then an AI model reads the mail and rates it."
+
+-- Check this mail for warning signs of a fraud
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTINFO::T2462570539"] = "Check this mail for warning signs of a fraud"
+
+-- Check for warning signs
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTINFO::T3521239954"] = "Check for warning signs"
+
+-- AI Studio could not check the mail because of an unexpected error. The log file has the details.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTINFO::T403835204"] = "AI Studio could not check the mail because of an unexpected error. The log file has the details."
+
+-- Check for warning signs: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILTRUSTINFO::T770309170"] = "Check for warning signs: {0}"
+
 -- This mail is very long, so you see only its beginning. The remaining {0} characters are missing here.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T1086032216"] = "This mail is very long, so you see only its beginning. The remaining {0} characters are missing here."
 
@@ -11810,6 +11891,24 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIP
 
 -- AI Studio finds hidden instructions in texts, but not in images. So the AI of a chat or an assistant does not get an image itself: a model which accepts images describes it in words and answers questions about it, and the AI receives only these texts, after AI Studio checked them. This counts for images you attach as well as for those which the AI reads in your folders. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description. Under 'App Options', you choose whether the AI gets images this way.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T4121335827::INFORMAL"] = "AI Studio finds hidden instructions in texts, but not in images. So the AI of a chat or an assistant does not get an image itself: a model which accepts images describes it in words and answers questions about it, and the AI receives only these texts, after AI Studio checked them. This counts for images you attach as well as for those which the AI reads in your folders. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description. Under 'App Options', you choose whether the AI gets images this way."
+
+-- AI Task: Warning Signs of Mails
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKMAILTRUST::T1429227261"] = "AI Task: Warning Signs of Mails"
+
+-- Use the model of the chat, otherwise the app default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKMAILTRUST::T2387557497"] = "Use the model of the chat, otherwise the app default"
+
+-- Optionally choose a model for checking mails. When left empty, the model of the chat checks the mail, or else the app-wide default provider. Every one of them receives the mail, so it also has to reach the confidence level you set for the mailbox.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKMAILTRUST::T719612363"] = "Optionally choose a model for checking mails. When left empty, the model of the chat checks the mail, or else the app-wide default provider. Every one of them receives the mail, so it also has to reach the confidence level you set for the mailbox."
+
+-- Optionally choose a model for checking mails. When left empty, the model of the chat checks the mail, or else the app-wide default provider. Every one of them receives the mail, so it also has to reach the confidence level you set for the mailbox.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKMAILTRUST::T719612363::INFORMAL"] = "Optionally choose a model for checking mails. When left empty, the model of the chat checks the mail, or else the app-wide default provider. Every one of them receives the mail, so it also has to reach the confidence level you set for the mailbox."
+
+-- This AI task checks a mail of your mailboxes for warning signs of a fraud, e.g., phishing. AI Studio first looks by itself at the sender, the links, and the attachments, and at what your mail server found out about the sender. Then a model reads the mail and rates it. AI Studio checks a mail only when you ask for it below an answer or in the mail itself, or when the AI of a chat does so. The rating may be wrong, so stay careful with unexpected mails.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKMAILTRUST::T896862392"] = "This AI task checks a mail of your mailboxes for warning signs of a fraud, e.g., phishing. AI Studio first looks by itself at the sender, the links, and the attachments, and at what your mail server found out about the sender. Then a model reads the mail and rates it. AI Studio checks a mail only when you ask for it below an answer or in the mail itself, or when the AI of a chat does so. The rating may be wrong, so stay careful with unexpected mails."
+
+-- This AI task checks a mail of your mailboxes for warning signs of a fraud, e.g., phishing. AI Studio first looks by itself at the sender, the links, and the attachments, and at what your mail server found out about the sender. Then a model reads the mail and rates it. AI Studio checks a mail only when you ask for it below an answer or in the mail itself, or when the AI of a chat does so. The rating may be wrong, so stay careful with unexpected mails.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKMAILTRUST::T896862392::INFORMAL"] = "This AI task checks a mail of your mailboxes for warning signs of a fraud, e.g., phishing. AI Studio first looks by itself at the sender, the links, and the attachments, and at what your mail server found out about the sender. Then a model reads the mail and rates it. AI Studio checks a mail only when you ask for it below an answer or in the mail itself, or when the AI of a chat does so. The rating may be wrong, so stay careful with unexpected mails."
 
 -- Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKRETRIEVALCONTEXTVALIDATION::T1490986595"] = "Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations."
@@ -21222,6 +21321,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2444057400"] = "This installatio
 -- This installation cannot update itself. Contact the person or organization that installed AI Studio for information about new versions.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2444057400::INFORMAL"] = "This installation cannot update itself. Contact the person or organization that installed AI Studio for information about new versions."
 
+-- AI Studio uses this table to recognize mail addresses and links that imitate other ones with look-alike characters.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2520309052"] = "AI Studio uses this table to recognize mail addresses and links that imitate other ones with look-alike characters."
+
 -- When the AI creates a table with formulas for you, AI Studio uses IronCalc to check and compute them, all locally on your computer. This way, an Excel file holds each formula together with its result.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2534704962"] = "When the AI creates a table with formulas for you, AI Studio uses IronCalc to check and compute them, all locally on your computer. This way, an Excel file holds each formula together with its result."
 
@@ -24446,6 +24548,126 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T4199338506:
 
 -- AI Studio cannot find the mail on the server anymore. Presumably, somebody deleted it or moved it into a folder which AI Studio does not sync, or it is older than the period of the mailbox.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T481993894"] = "AI Studio cannot find the mail on the server anymore. Presumably, somebody deleted it or moved it into a folder which AI Studio does not sync, or it is older than the period of the mailbox."
+
+-- Your mail server confirmed that the mail comes from the domain of the sender.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILAUTHENTICITYEXTENSIONS::T1921215295"] = "Your mail server confirmed that the mail comes from the domain of the sender."
+
+-- Your mail server confirmed that the mail comes from the domain of the sender.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILAUTHENTICITYEXTENSIONS::T1921215295::INFORMAL"] = "Your mail server confirmed that the mail comes from the domain of the sender."
+
+-- According to your mail server, the mail does not meet the rules of the domain it claims to come from. This also happens to harmless mails, for example, when they were forwarded or come from a mailing list.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILAUTHENTICITYEXTENSIONS::T2306297988"] = "According to your mail server, the mail does not meet the rules of the domain it claims to come from. This also happens to harmless mails, for example, when they were forwarded or come from a mailing list."
+
+-- According to your mail server, the mail does not meet the rules of the domain it claims to come from. This also happens to harmless mails, for example, when they were forwarded or come from a mailing list.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILAUTHENTICITYEXTENSIONS::T2306297988::INFORMAL"] = "According to your mail server, the mail does not meet the rules of the domain it claims to come from. This also happens to harmless mails, for example, when they were forwarded or come from a mailing list."
+
+-- Your mail server says nothing reliable about whether the mail comes from the domain of the sender. Many harmless mails are like this, especially internal ones.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILAUTHENTICITYEXTENSIONS::T2748597468"] = "Your mail server says nothing reliable about whether the mail comes from the domain of the sender. Many harmless mails are like this, especially internal ones."
+
+-- Your mail server says nothing reliable about whether the mail comes from the domain of the sender. Many harmless mails are like this, especially internal ones.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILAUTHENTICITYEXTENSIONS::T2748597468::INFORMAL"] = "Your mail server says nothing reliable about whether the mail comes from the domain of the sender. Many harmless mails are like this, especially internal ones."
+
+-- AI Studio cannot find this mail anymore. It checks only the mails which the last sync found in the folders of the mailbox, and none in the spam folder or the trash.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTISSUEEXTENSIONS::T1196098334"] = "AI Studio cannot find this mail anymore. It checks only the mails which the last sync found in the folders of the mailbox, and none in the spam folder or the trash."
+
+-- The AI model which was to rate this mail failed, so nobody rated its content.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTISSUEEXTENSIONS::T156746608"] = "The AI model which was to rate this mail failed, so nobody rated its content."
+
+-- The AI model which was to rate this mail gave no usable answer, so nobody rated its content.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTISSUEEXTENSIONS::T3504835797"] = "The AI model which was to rate this mail gave no usable answer, so nobody rated its content."
+
+-- You wrote this mail yourself, so there is nothing to check.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTISSUEEXTENSIONS::T3629327521"] = "You wrote this mail yourself, so there is nothing to check."
+
+-- You wrote this mail yourself, so there is nothing to check.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTISSUEEXTENSIONS::T3629327521::INFORMAL"] = "You wrote this mail yourself, so there is nothing to check."
+
+-- No AI model may read this mail, so nobody rated its content.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTISSUEEXTENSIONS::T3837390705"] = "No AI model may read this mail, so nobody rated its content."
+
+-- At the moment, AI Studio cannot read the mail, for example, while AI Studio is still starting.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTISSUEEXTENSIONS::T4166284438"] = "At the moment, AI Studio cannot read the mail, for example, while AI Studio is still starting."
+
+-- Nothing about this mail looks wrong, your mail server confirmed the sender, and you wrote to them before.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T1334466520"] = "Nothing about this mail looks wrong, your mail server confirmed the sender, and you wrote to them before."
+
+-- Nothing about this mail looks wrong, your mail server confirmed the sender, and you wrote to them before.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T1334466520::INFORMAL"] = "Nothing about this mail looks wrong, your mail server confirmed the sender, and you wrote to them before."
+
+-- Something about this mail looks wrong. Before you open a link or an attachment, or send an answer, ask the sender in another way whether the mail is theirs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T1707852174"] = "Something about this mail looks wrong. Before you open a link or an attachment, or send an answer, ask the sender in another way whether the mail is theirs."
+
+-- Something about this mail looks wrong. Before you open a link or an attachment, or send an answer, ask the sender in another way whether the mail is theirs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T1707852174::INFORMAL"] = "Something about this mail looks wrong. Before you open a link or an attachment, or send an answer, ask the sender in another way whether the mail is theirs."
+
+-- This mail looks like an attempt to deceive you. Please do not answer it, and open neither its links nor its attachments.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T2010472655"] = "This mail looks like an attempt to deceive you. Please do not answer it, and open neither its links nor its attachments."
+
+-- This mail looks like an attempt to deceive you. Please do not answer it, and open neither its links nor its attachments.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T2010472655::INFORMAL"] = "This mail looks like an attempt to deceive you. Please do not answer it, and open neither its links nor its attachments."
+
+-- No warning signs
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T2227803648"] = "No warning signs"
+
+-- Probably fraud
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T2762448592"] = "Probably fraud"
+
+-- Unclear
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T2886397187"] = "Unclear"
+
+-- Hardly any warning signs
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T3132847971"] = "Hardly any warning signs"
+
+-- Suspicious
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T3848648162"] = "Suspicious"
+
+-- What is known about this mail does not suffice to tell whether it is genuine.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T4261665678"] = "What is known about this mail does not suffice to tell whether it is genuine."
+
+-- Hardly anything about this mail looks wrong.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTLEVELEXTENSIONS::T764513398"] = "Hardly anything about this mail looks wrong."
+
+-- A link leads to '{0}', which looks like '{1}', a domain you know, but it is another one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T11168967"] = "A link leads to '{0}', which looks like '{1}', a domain you know, but it is another one."
+
+-- A link leads to '{0}', which looks like '{1}', a domain you know, but it is another one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T11168967::INFORMAL"] = "A link leads to '{0}', which looks like '{1}', a domain you know, but it is another one."
+
+-- A link leads to '{0}', which mixes letters of several scripts, so that it looks like an ordinary name.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T1183460216"] = "A link leads to '{0}', which mixes letters of several scripts, so that it looks like an ordinary name."
+
+-- The domain '{0}' looks like '{1}', which you know, but it is another one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T1413376790"] = "The domain '{0}' looks like '{1}', which you know, but it is another one."
+
+-- The domain '{0}' looks like '{1}', which you know, but it is another one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T1413376790::INFORMAL"] = "The domain '{0}' looks like '{1}', which you know, but it is another one."
+
+-- The text of a link names '{1}', but the link leads to '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T1645605372"] = "The text of a link names '{1}', but the link leads to '{0}'."
+
+-- You know the name of the sender with the address '{1}', but this mail comes from '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T2096753211"] = "You know the name of the sender with the address '{1}', but this mail comes from '{0}'."
+
+-- You know the name of the sender with the address '{1}', but this mail comes from '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T2096753211::INFORMAL"] = "You know the name of the sender with the address '{1}', but this mail comes from '{0}'."
+
+-- A link leads to '{0}', a server without a name.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T2493636140"] = "A link leads to '{0}', a server without a name."
+
+-- The domain '{0}' mixes letters of several scripts, so that it looks like an ordinary one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T2735010588"] = "The domain '{0}' mixes letters of several scripts, so that it looks like an ordinary one."
+
+-- The mail names {0} senders, while an ordinary mail has only one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T3117614434"] = "The mail names {0} senders, while an ordinary mail has only one."
+
+-- An answer would go to '{0}' instead of the sender '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T4079330674"] = "An answer would go to '{0}' instead of the sender '{1}'."
+
+-- The name of the sender contains the address '{0}', but the mail comes from '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T4232972199"] = "The name of the sender contains the address '{0}', but the mail comes from '{1}'."
+
+-- The attachment '{0}' is of a kind which can run a program or open a forged form.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::TRUST::MAILTRUSTSIGNALEXTENSIONS::T802973017"] = "The attachment '{0}' is of a kind which can run a program or open a forged form."
 
 -- Edit Mailbox
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAILBOXEDITING::T3250445637"] = "Edit Mailbox"
@@ -29754,6 +29976,36 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Rename Mail Folder
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::RENAMEMAILFOLDERTOOL::T2676366486"] = "Rename Mail Folder"
 
+-- The AI wants to check a mail without a subject in the mailbox '{0}' for warning signs of a fraud.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::CHECKMAILTRUSTTOOL::T1106984932"] = "The AI wants to check a mail without a subject in the mailbox '{0}' for warning signs of a fraud."
+
+-- Lets the AI check whether a mail in your mailboxes shows warning signs of a fraud, such as phishing. AI Studio looks at the sender, the links, and the attachments, and an AI model rates the content.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::CHECKMAILTRUSTTOOL::T1624137959"] = "Lets the AI check whether a mail in your mailboxes shows warning signs of a fraud, such as phishing. AI Studio looks at the sender, the links, and the attachments, and an AI model rates the content."
+
+-- Lets the AI check whether a mail in your mailboxes shows warning signs of a fraud, such as phishing. AI Studio looks at the sender, the links, and the attachments, and an AI model rates the content.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::CHECKMAILTRUSTTOOL::T1624137959::INFORMAL"] = "Lets the AI check whether a mail in your mailboxes shows warning signs of a fraud, such as phishing. AI Studio looks at the sender, the links, and the attachments, and an AI model rates the content."
+
+-- Check Mail for Warning Signs
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::CHECKMAILTRUSTTOOL::T1637176355"] = "Check Mail for Warning Signs"
+
+-- The mail lies among the sent mails or the drafts, so there is nothing to check.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::CHECKMAILTRUSTTOOL::T1679398993"] = "The mail lies among the sent mails or the drafts, so there is nothing to check."
+
+-- The AI wants to check the mail '{0}' in the mailbox '{1}' for warning signs of a fraud.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::CHECKMAILTRUSTTOOL::T2680522240"] = "The AI wants to check the mail '{0}' in the mailbox '{1}' for warning signs of a fraud."
+
+-- AI Studio sends the mail to the model '{0}' of the provider '{1}', which rates it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::CHECKMAILTRUSTTOOL::T3089587412"] = "AI Studio sends the mail to the model '{0}' of the provider '{1}', which rates it."
+
+-- None of the configured AI models may read the mail, so AI Studio checks only the sender, the links, and the attachments, and sends the mail nowhere.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::CHECKMAILTRUSTTOOL::T3370408171"] = "None of the configured AI models may read the mail, so AI Studio checks only the sender, the links, and the attachments, and sends the mail nowhere."
+
+-- No mailbox can be read in this chat right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::CHECKMAILTRUSTTOOL::T3744431780"] = "No mailbox can be read in this chat right now."
+
+-- The mail was checked before, so AI Studio sends it to no AI model.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::CHECKMAILTRUSTTOOL::T3801281427"] = "The mail was checked before, so AI Studio sends it to no AI model."
+
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "No mailbox can be counted in this chat right now."
 
@@ -29802,17 +30054,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The path of each folder has to contain all words of '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T604178289"] = "The path of each folder has to contain all words of '{0}'."
 
+-- Lets the AI search, read, and count the mails in your mailboxes, including their attachments, check mails for warning signs of a fraud, and find your mail folders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1943318596"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments, check mails for warning signs of a fraud, and find your mail folders."
+
+-- Lets the AI search, read, and count the mails in your mailboxes, including their attachments, check mails for warning signs of a fraud, and find your mail folders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1943318596::INFORMAL"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments, check mails for warning signs of a fraud, and find your mail folders."
+
 -- Per mailbox
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2052634228"] = "Per mailbox"
 
 -- Mailboxes
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2067506811"] = "Mailboxes"
-
--- Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T3732002489"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders."
-
--- Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T3732002489::INFORMAL"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders."
 
 -- Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition; the higher one counts.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T4209126027"] = "Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition; the higher one counts."
@@ -29847,6 +30099,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The mails have to be encrypted.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T2055758146"] = "The mails have to be encrypted."
 
+-- The mail was received on {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T2189561014"] = "The mail was received on {0}."
+
 -- The address or the name of a recipient has to contain '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T2980266225"] = "The address or the name of a recipient has to contain '{0}'."
 
@@ -29861,6 +30116,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The sender has to have marked the mails as of low importance.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3607966248"] = "The sender has to have marked the mails as of low importance."
+
+-- The mail is from {0} and was received on {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3802315520"] = "The mail is from {0} and was received on {1}."
 
 -- The address or the name of the sender has to contain '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3823267073"] = "The address or the name of the sender has to contain '{0}'."
@@ -29901,9 +30159,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to read a mail without a subject in the mailbox '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T1435008655"] = "The AI wants to read a mail without a subject in the mailbox '{0}'."
 
--- The mail was received on {0}.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2189561014"] = "The mail was received on {0}."
-
 -- Read Mail
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2299936968"] = "Read Mail"
 
@@ -29924,9 +30179,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- No mailbox can be read in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3744431780"] = "No mailbox can be read in this chat right now."
-
--- The mail is from {0} and was received on {1}.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3802315520"] = "The mail is from {0} and was received on {1}."
 
 -- The AI also wants to read the complete header block of the mail.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3975053556"] = "The AI also wants to read the complete header block of the mail."
