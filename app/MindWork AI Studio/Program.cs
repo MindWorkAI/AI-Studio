@@ -30,6 +30,7 @@ using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Mail;
+using AIStudio.Tools.Mail.Trust;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
@@ -375,6 +376,7 @@ internal sealed class Program
         builder.Services.AddSingleton<MailTrustOperation>();
         builder.Services.AddSingleton<IAIOperation<MailTrustRequest, MailTrustResult>>(services => services.GetRequiredService<MailTrustOperation>());
         builder.Services.AddSingleton<ImageDescriptionService>();
+        builder.Services.AddSingleton<MailTrustService>();
         builder.Services.AddSingleton<AttachedImageService>();
         builder.Services.AddSingleton<DocumentTemplateStructureService>();
         builder.Services.AddSingleton<DocumentTemplateFillingService>();

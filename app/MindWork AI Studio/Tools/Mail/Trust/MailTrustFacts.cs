@@ -18,4 +18,29 @@ public sealed record MailTrustFacts(MailAuthenticity Authenticity, string Authen
     /// The signals which the user sees as well, i.e., all but the mere hints.
     /// </summary>
     public IEnumerable<MailTrustSignal> Warnings => this.Signals.Where(signal => signal.Kind.Weight is not MailTrustSignalWeight.HINT);
+
+    /// <summary>
+    /// The texts which come from the mail, for the prompt injection filter: nobody passes the facts to a model without it.
+    /// </summary>
+    public IReadOnlyList<string> TextsOfMail => [this.AuthenticationResults, ..this.Signals.SelectMany(signal => new[] { signal.Subject, signal.Reference })];
+
+    /// <summary>
+    /// The same facts with the filtered texts.
+    /// </summary>
+    /// <param name="filteredTexts">The texts of TextsOfMail, in their order.</param>
+    /// <returns>The facts, which a model may read.</returns>
+    public MailTrustFacts WithFilteredTexts(IReadOnlyList<string> filteredTexts)
+    {
+        const int FIRST_SIGNAL = 1;
+        const int TEXTS_PER_SIGNAL = 2;
+        return this with
+        {
+            AuthenticationResults = filteredTexts[0],
+            Signals = this.Signals.Select((signal, index) => signal with
+            {
+                Subject = filteredTexts[FIRST_SIGNAL + index * TEXTS_PER_SIGNAL],
+                Reference = filteredTexts[FIRST_SIGNAL + index * TEXTS_PER_SIGNAL + 1],
+            }).ToList(),
+        };
+    }
 }

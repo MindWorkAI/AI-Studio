@@ -43,7 +43,7 @@ public sealed class MailboxKnowledge
         this.receivedByAddress = Count(uses, static use => use.Address, static use => use.ReceivedFrom);
         this.receivedByDomain = Count(uses, static use => OrganizationOf(use.Address), static use => use.ReceivedFrom);
 
-        this.ownDomains = uses.Where(use => use.SentFrom > 0).Select(use => use.Address).Append(username).Select(OrganizationOf).Where(domain => domain.Length > 0).ToFrozenSet(StringComparer.Ordinal);
+        this.ownDomains = FindOwnDomains(uses, username).ToFrozenSet(StringComparer.Ordinal);
         this.addressByName = this.FindNames(uses);
         this.KnownDomains = this.FindKnownDomains();
     }
@@ -73,6 +73,21 @@ public sealed class MailboxKnowledge
     /// </summary>
     /// <param name="address">The address.</param>
     public static string OrganizationOf(string address) => MailDomains.OrganizationOf(MailDomains.Normalize(MailDomains.OfAddress(address)));
+
+    /// <summary>
+    /// The registered domains at which the user has an address.
+    /// </summary>
+    /// <param name="uses">How often each address appears in the mails of the mailbox.</param>
+    /// <param name="username">The name with which the user signs in, which often is their address.</param>
+    /// <returns>Each domain once, see OrganizationOf.</returns>
+    public static IReadOnlyList<string> FindOwnDomains(IEnumerable<MailAddressUse> uses, string username) => uses
+        .Where(use => use.SentFrom > 0)
+        .Select(use => use.Address)
+        .Append(username)
+        .Select(OrganizationOf)
+        .Where(domain => domain.Length > 0)
+        .Distinct(StringComparer.Ordinal)
+        .ToList();
 
     /// <summary>
     /// How often the user wrote to an address.
