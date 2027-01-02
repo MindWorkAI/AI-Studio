@@ -74,7 +74,7 @@ internal static class FilesRoots
     /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
     /// <param name="writing">Where the tools of the same request write files; null when it offers none of them.</param>
     /// <returns>The folders the tools reach, and the folders of the chat which they cannot reach.</returns>
-    internal static FileSearchRootSet Resolve(IReadOnlyDictionary<string, string> settingsValues, ChatThread chatThread, string? homeFolder, FileWritingAccess? writing = null) => Resolve(FilesToolSettings.Read(settingsValues), chatThread.Folders, homeFolder, writing);
+    internal static FileSearchRootSet Resolve(IReadOnlyDictionary<string, string> settingsValues, ChatThread chatThread, string? homeFolder, FileWritingAccess? writing = null) => Resolve(FilesToolSettings.Read(settingsValues), chatThread.Folders, homeFolder, writing, chatThread.RuntimeFileWriteScope);
 
     /// <summary>
     /// Finds the folders the tools reach.
@@ -83,10 +83,16 @@ internal static class FilesRoots
     /// <param name="chatFolders">The folders the user chose for the chat, as full paths.</param>
     /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
     /// <param name="writing">Where the tools of the same request write files; null when it offers none of them.</param>
+    /// <param name="scope">The limits of the work behind the chat, for the folder AI Studio keeps for its files; null when it has none.</param>
     /// <returns>The folders the tools reach, and the folders of the chat which they cannot reach.</returns>
-    internal static FileSearchRootSet Resolve(FilesToolSettings settings, IReadOnlyList<ChatFolder> chatFolders, string? homeFolder, FileWritingAccess? writing = null)
+    internal static FileSearchRootSet Resolve(FilesToolSettings settings, IReadOnlyList<ChatFolder> chatFolders, string? homeFolder, FileWritingAccess? writing = null, FileWriteScope? scope = null)
     {
         var roots = FileSearchRoots.Resolve(homeFolder, FolderList.Resolve(settings.FixedFolders, homeFolder), [..chatFolders.Select(folder => folder.Path)], settings.Exclusions);
-        return writing is null ? roots : roots with { Roots = writing.WithChatFolders(chatFolders).Roots.FindReadableRoots(settings.Exclusions) };
+        if (writing is not null)
+            return roots with { Roots = writing.WithChatFolders(chatFolders).Roots.FindReadableRoots(settings.Exclusions) };
+
+        // Whoever checks the files of the work writes none, but has to find them under the same path:
+        var ownRoot = FileWriteRoots.FindOwnFolder(scope, homeFolder, roots.Roots);
+        return ownRoot is null || roots.Roots.Contains(ownRoot) || !Directory.Exists(ownRoot.FolderPath) ? roots : roots with { Roots = [..roots.Roots, ownRoot] };
     }
 }

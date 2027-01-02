@@ -9747,6 +9747,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3596708716::INFORMAL"] = "A
 -- Scientific papers which the AI read. AI Studio removes a paper which nobody used for 30 days, and loads it again when the AI needs it.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3618598309"] = "Wissenschaftliche Paper, die die KI gelesen hat. AI Studio löscht ein Paper, wenn es 30 Tage lang nicht verwendet wurde, und lädt es erneut, wenn die KI es braucht."
 
+-- Your tasks for the agent team, with their plans, chats, materials, and results.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3648632102"] = "Ihre Aufträge an das Agenten-Team mit ihren Plänen, Chats, Materialien und Ergebnissen."
+
+-- Your tasks for the agent team, with their plans, chats, materials, and results.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3648632102::INFORMAL"] = "Deine Aufträge an das Agenten-Team mit ihren Plänen, Chats, Materialien und Ergebnissen."
+
 -- Back up the indexes of your data sources only while AI Studio is closed. AI Studio writes to them while it runs, so a copy made meanwhile may not fit together, and AI Studio would have to embed your data sources anew.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3655837348"] = "Sichern Sie die Indexe Ihrer Datenquellen nur, wenn AI Studio geschlossen ist. Während AI Studio läuft, schreibt es in diese Indexe. Eine Kopie, die währenddessen entsteht, passt deshalb womöglich nicht zusammen, und AI Studio müsste Ihre Datenquellen neu einbetten."
 
@@ -22725,6 +22731,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2708
 -- Unknown preview feature
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2722827307"] = "Unbekannte Vorschaufunktion"
 
+-- Agent Team: Will let a team of AI agents work on larger tasks for you. Still being built, so it does nothing yet
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3190520924"] = "Agenten-Team: Ein Team aus KI-Agenten größere Aufträge für Sie bearbeiten lassen. Noch in Entwicklung und daher bislang ohne Funktion"
+
+-- Agent Team: Will let a team of AI agents work on larger tasks for you. Still being built, so it does nothing yet
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3190520924::INFORMAL"] = "Agenten-Team: Ein Team aus KI-Agenten größere Aufträge für dich bearbeiten lassen. Noch in Entwicklung und daher bislang ohne Funktion"
+
 -- Scientific Literature: Let the AI search for scientific papers and read them for you
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T4093900223"] = "Wissenschaftliche Literatur: Die KI wissenschaftliche Paper suchen und für Sie lesen lassen"
 
@@ -23057,6 +23069,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::COMPONENTSEXTENSIONS::T1886447798"] = "Assiste
 
 -- Prompt Optimizer Assistant
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::COMPONENTSEXTENSIONS::T1993795352"] = "Prompt-Optimierungs-Assistent"
+
+-- Agent Team
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::COMPONENTSEXTENSIONS::T199993539"] = "Agenten-Team"
 
 -- Job Posting Assistant
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::COMPONENTSEXTENSIONS::T2212811874"] = "Stellenanzeigen-Assistent"

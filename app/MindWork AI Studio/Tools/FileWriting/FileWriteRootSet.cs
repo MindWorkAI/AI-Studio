@@ -18,6 +18,11 @@ internal sealed record FileWriteRootSet(IReadOnlyList<FileSearchRoot> KnownRoots
     public static readonly FileWriteRootSet EMPTY = new([], [], [], null, WriteFolderIssue.NOT_SET);
 
     /// <summary>
+    /// The folder which AI Studio keeps for the files of the work behind the chat, see FileWriteScope.OwnFolder; null when there is none.
+    /// </summary>
+    public FileSearchRoot? OwnFolder { get; init; }
+
+    /// <summary>
     /// Finds the innermost folder which may be written into and holds the given one, or is it.
     /// </summary>
     /// <param name="folder">The full path of the folder.</param>
@@ -77,12 +82,13 @@ internal sealed record FileWriteRootSet(IReadOnlyList<FileSearchRoot> KnownRoots
     /// All known folders, under the same labels, so the path of a written file always opens it for reading as well. The
     /// write folder is left out until the first file creates it, and while another folder reaches it anyway: a search
     /// would list the same folder under two names otherwise. Lying inside another folder is not enough for that, since
-    /// the tools enter no hidden folder in between, and follow no link which leads out of the other folder.
+    /// the tools enter no hidden folder in between, and follow no link which leads out of the other folder. The folder which
+    /// AI Studio keeps for the work stays in any case, since its label is not its path in the other folder.
     /// </remarks>
     /// <param name="exclusions">The parsed list of excluded files and folders.</param>
     public IReadOnlyList<FileSearchRoot> FindReadableRoots(IReadOnlyList<string> exclusions) =>
     [
-        ..this.KnownRoots.Where(root => root.Kind is not FileSearchRootKind.WRITE || (Directory.Exists(root.FolderPath) && !this.KnownRoots.Any(otherRoot => Reaches(otherRoot, root, exclusions))))
+        ..this.KnownRoots.Where(root => root.Kind is not FileSearchRootKind.WRITE || (Directory.Exists(root.FolderPath) && (root == this.OwnFolder || !this.KnownRoots.Any(otherRoot => Reaches(otherRoot, root, exclusions)))))
     ];
 
     private static bool Reaches(FileSearchRoot root, FileSearchRoot innerRoot, IReadOnlyList<string> exclusions) =>

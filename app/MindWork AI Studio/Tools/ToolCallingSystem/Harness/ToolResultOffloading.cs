@@ -23,7 +23,14 @@ internal static class ToolResultOffloading
             OffloadedToolResult? offloaded;
             try
             {
-                offloaded = await offloader.OffloadAsync(new OffloadableToolResult(outcome.Trace.ToolCallId, outcome.Trace.ToolId, outcome.Content, outcome.Passages), token);
+                var result = new OffloadableToolResult(outcome.Trace.ToolCallId, outcome.Trace.ToolId, outcome.Content, outcome.Passages)
+                {
+                    Restrictions = new(outcome.RequiredProviderConfidence, outcome.RequiredDataSecurity, outcome.RequiredOutboundDataRestriction, []),
+                    Sources = outcome.Sources,
+                    ReturnedWebAddresses = outcome.ReturnedWebAddresses,
+                };
+
+                offloaded = await offloader.OffloadAsync(result, token);
             }
             catch (Exception exception) when (!token.IsCancellationRequested)
             {

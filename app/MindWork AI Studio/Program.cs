@@ -1,3 +1,4 @@
+using AIStudio.Agents.Sessions;
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ConversationSummary;
 using AIStudio.AIOperations.DataSourceChoice;
@@ -305,6 +306,8 @@ internal sealed class Program
         builder.Services.AddSingleton<VisualBriefingBuildOrchestrator>();
         builder.Services.AddSingleton<VisualBriefingPreviewTokenService>();
         builder.Services.AddSingleton<IMediaTranscriptStorage, VisualBriefingTranscriptStorage>();
+        builder.Services.AddSingleton<AgentStorage>();
+        builder.Services.AddSingleton<AgentMaterialStore>();
         builder.Services.AddSingleton<BeyondFactsLabStore>();
         builder.Services.AddSingleton<BflConversationService>();
         builder.Services.AddSingleton<BflWorkStateGenerator>();

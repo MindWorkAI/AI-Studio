@@ -39,6 +39,19 @@ public sealed record ChatRestrictions(ConfidenceLevel ProviderConfidence, DataSo
         this.WebAddressesWrittenByModels.Union(other.WebAddressesWrittenByModels));
 
     /// <summary>
+    /// Whether whoever is bound by these restrictions may learn of something which demands other ones, without being bound any further.
+    /// </summary>
+    /// <remarks>
+    /// The web addresses written by models do not matter here: they say what an address counts as, not who may read the content.
+    /// </remarks>
+    /// <param name="other">The other restrictions.</param>
+    /// <returns>True when these restrictions demand at least as much of a provider, and allow data to go no further.</returns>
+    public bool IsAtLeastAsStrictAs(ChatRestrictions other) =>
+        this.ProviderConfidence >= other.ProviderConfidence
+        && (this.DataSecurity is DataSourceSecurity.SELF_HOSTED || other.DataSecurity is not DataSourceSecurity.SELF_HOSTED)
+        && this.OutboundData.Restriction.OrStrictestWhenUnknown() <= other.OutboundData.Restriction.OrStrictestWhenUnknown();
+
+    /// <summary>
     /// These restrictions, with every web address in a text a model wrote.
     /// </summary>
     /// <remarks>

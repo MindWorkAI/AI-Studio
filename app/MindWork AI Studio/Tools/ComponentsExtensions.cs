@@ -24,6 +24,7 @@ public static class ComponentsExtensions
         {
             Components.VISUAL_BRIEFING_ASSISTANT => PreviewFeatures.PRE_VISUAL_BRIEFING_ASSISTANT_2026,
             Components.BEYOND_FACTS_LAB_ASSISTANT => PreviewFeatures.PRE_BEYOND_FACTS_LAB_2026,
+            Components.AGENT_MODE => PreviewFeatures.PRE_AGENT_MODE_2027,
 
             _ => PreviewFeatures.NONE,
         };
@@ -80,9 +81,10 @@ public static class ComponentsExtensions
         /// <remarks>
         /// Components return <c>false</c> for three different reasons. The chat has no assistant sessions
         /// at all. Dynamic assistants key their sessions per plugin. The visual briefing assistant keys
-        /// its sessions per briefing, and the BeyondFacts Lab per step of a preparation, so they own one
-        /// slot per stored item rather than one per component. All must be excluded from the single-slot
-        /// checks, which is why this is a capability and not a component comparison.
+        /// its sessions per briefing, the BeyondFacts Lab per step of a preparation, and the agent team
+        /// keeps one session per task, so they own one slot per stored item rather than one per component.
+        /// All must be excluded from the single-slot checks, which is why this is a capability and not a
+        /// component comparison.
         /// </remarks>
         /// <value><c>true</c> when the component owns exactly one session slot.</value>
         public bool HasSingleSessionSlot => component switch
@@ -90,6 +92,7 @@ public static class ComponentsExtensions
             Components.CHAT or Components.DYNAMIC_ASSISTANT => false,
             Components.VISUAL_BRIEFING_ASSISTANT => false,
             Components.BEYOND_FACTS_LAB_ASSISTANT => false,
+            Components.AGENT_MODE => false,
 
             _ => true,
         };
@@ -120,6 +123,9 @@ public static class ComponentsExtensions
 
             // The lab takes in nothing from other places, and its answers stay in its own steps:
             Components.BEYOND_FACTS_LAB_ASSISTANT => false,
+
+            // The agent team takes in tasks, not the results of other places:
+            Components.AGENT_MODE => false,
 
             Components.APP_SETTINGS => false,
             Components.WRITER => false,
@@ -163,6 +169,7 @@ public static class ComponentsExtensions
             Components.META_ASSISTANT => TB("Assistant Builder"),
             Components.LOG_VIEWER_ASSISTANT => TB("Log Viewer Assistant"),
             Components.BEYOND_FACTS_LAB_ASSISTANT => TB("BeyondFacts Lab"),
+            Components.AGENT_MODE => TB("Agent Team"),
 
             Components.CHAT => TB("New Chat"),
         

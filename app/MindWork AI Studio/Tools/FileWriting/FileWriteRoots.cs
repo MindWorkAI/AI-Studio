@@ -26,12 +26,19 @@ internal static class FileWriteRoots
     /// <param name="chatFolders">The folders the user chose for the chat, each with what the AI may do there.</param>
     /// <param name="writeFolder">The write folder, see WriteFolder.Resolve; null when there is none.</param>
     /// <param name="exclusions">The parsed list of excluded files and folders.</param>
-    /// <param name="scope">The folders the work behind the chat sets; null when it sets none. They replace the folders of the chat and the write folder, so nothing is written there.</param>
+    /// <param name="scope">The folders the work behind the chat sets, its own one included; null when it sets none. They replace the folders of the chat and the write folder, so nothing is written there.</param>
     public static FileWriteRootSet Resolve(string? homeFolder, IReadOnlyList<FolderListEntry> fixedFolders, IReadOnlyList<ChatFolder> chatFolders, FolderListEntry? writeFolder, IReadOnlyList<string> exclusions, FileWriteScope? scope = null)
     {
         var searchedRoots = FileSearchRoots.Resolve(homeFolder, fixedFolders, [..chatFolders.Select(folder => folder.Path), ..scope?.Folders ?? []], exclusions).Roots;
         if (scope is not null)
-            return new FileWriteRootSet(searchedRoots, FindRoots(searchedRoots, scope.Folders), [], null, WriteFolderIssue.NOT_SET);
+        {
+            var ownRoot = FindOwnFolder(scope, homeFolder, searchedRoots);
+            if (ownRoot is null)
+                return new FileWriteRootSet(searchedRoots, FindRoots(searchedRoots, scope.Folders), [], null, WriteFolderIssue.NOT_SET);
+
+            IReadOnlyList<FileSearchRoot> knownRoots = searchedRoots.Contains(ownRoot) ? searchedRoots : [..searchedRoots, ownRoot];
+            return new FileWriteRootSet(knownRoots, FindRoots(knownRoots, [..scope.Folders, ownRoot.FolderPath]), [], null, WriteFolderIssue.NOT_SET) { OwnFolder = ownRoot };
+        }
 
         var chatRoots = FindRoots(searchedRoots, FindPaths(chatFolders, ChatFolderAccess.READ_AND_WRITE));
         var readOnlyRoots = FindRoots(searchedRoots, FindPaths(chatFolders, ChatFolderAccess.READ));
@@ -62,6 +69,29 @@ internal static class FileWriteRoots
     }
 
     /// <summary>
+    /// Finds the folder which AI Studio keeps for the files of the work behind a chat, see FileWriteScope.OwnFolder.
+    /// </summary>
+    /// <remarks>
+    /// The list of excluded files and folders does not leave it out, whatever names lead to it: an entry such as output/
+    /// means the folders of the user. Inside of it, the list counts as everywhere. Its label is its name, not its path in
+    /// another folder, so that instructions can name it.
+    /// </remarks>
+    /// <param name="scope">The limits of the work; null when it has none.</param>
+    /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
+    /// <param name="otherRoots">The folders which are known already.</param>
+    /// <returns>The folder, which need not exist yet; null when there is none, or when the folder it lies in is gone.</returns>
+    public static FileSearchRoot? FindOwnFolder(FileWriteScope? scope, string? homeFolder, IReadOnlyList<FileSearchRoot> otherRoots)
+    {
+        if (scope?.OwnFolder is null || FileSearchRoots.NormalizeFolderPath(scope.OwnFolder) is not { } folderPath)
+            return null;
+
+        if (!Directory.Exists(folderPath) && !Directory.Exists(Path.GetDirectoryName(folderPath)))
+            return null;
+
+        return FindRoot(otherRoots, folderPath) ?? FileSearchRoots.CreateRoot(folderPath, homeFolder is null ? null : FileSearchRoots.NormalizeFolderPath(homeFolder), FileSearchRootKind.WRITE, new HashSet<string>(otherRoots.Select(root => root.Label), StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
     /// Finds the file which a path names that somebody else wrote, such as a model, for writing it. The file need not exist.
     /// </summary>
     /// <remarks>
@@ -69,7 +99,8 @@ internal static class FileWriteRoots
     /// the folder of its label, also through links, and names nothing hidden or excluded, since the Files tools would never
     /// find such a file again. A name which exists in the other normalization (NFC or NFD) is the existing one; a new name
     /// is composed (NFC). New names have to be portable, see PortableFileNames. Finally, the place the path leads to has
-    /// to lie in a folder which may be written into and in none of AI Studio or of the operating system.<br/><br/>
+    /// to lie in a folder which may be written into and in none of AI Studio or of the operating system, except for the one
+    /// which AI Studio keeps for the files of this work.<br/><br/>
     /// The answer holds for this moment only: whoever writes asks again right before, holding the lock of the file.
     /// </remarks>
     /// <param name="roots">The folders.</param>
@@ -122,7 +153,7 @@ internal static class FileWriteRoots
         if (everyFile.LeavesOutFileAt(root.FolderPath, fullPath) || everyFile.LeavesOutFileAt(PathTools.ResolveLinks(root.FolderPath), physicalPath))
             return FileWriteTargetIssue.LEFT_OUT;
 
-        if (ProtectedFolders.Contain(physicalPath, homeFolder))
+        if (ProtectedFolders.Contain(physicalPath, homeFolder, roots.OwnFolder?.FolderPath))
             return FileWriteTargetIssue.PROTECTED_FOLDER;
 
         //

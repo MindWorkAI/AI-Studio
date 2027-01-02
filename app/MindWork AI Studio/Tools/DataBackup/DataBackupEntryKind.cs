@@ -52,6 +52,11 @@ public enum DataBackupEntryKind
     MODEL_COMPARISONS,
 
     /// <summary>
+    /// The sessions of the agent team, with their plans, chats, materials, and results.
+    /// </summary>
+    AGENT_SESSIONS,
+
+    /// <summary>
     /// The SQLite index of the data sources: which files are embedded, and their text chunks.
     /// </summary>
     DATA_SOURCE_INDEX,

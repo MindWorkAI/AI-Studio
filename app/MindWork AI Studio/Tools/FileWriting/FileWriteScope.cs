@@ -11,7 +11,8 @@ namespace AIStudio.Tools.FileWriting;
 /// <param name="folders">The full paths of the folders to write into, subfolders included.</param>
 /// <param name="maxFiles">How many files may be written altogether; writing the same file again counts again.</param>
 /// <param name="maxBytes">How many bytes may be written altogether.</param>
-public sealed class FileWriteScope(IReadOnlyList<string> folders, int maxFiles, long maxBytes)
+/// <param name="ownFolder">The full path of the folder which AI Studio keeps below its data folder for the files of this work; null when there is none.</param>
+public sealed class FileWriteScope(IReadOnlyList<string> folders, int maxFiles, long maxBytes, string? ownFolder = null)
 {
     private readonly Lock budgetLock = new();
 
@@ -22,6 +23,16 @@ public sealed class FileWriteScope(IReadOnlyList<string> folders, int maxFiles, 
     /// The full paths of the folders to write into, subfolders included.
     /// </summary>
     public IReadOnlyList<string> Folders => folders;
+
+    /// <summary>
+    /// The full path of the folder which AI Studio keeps for the files of this work, subfolders included; null when there is none.
+    /// </summary>
+    /// <remarks>
+    /// The only folder of AI Studio itself which a tool may write into, see ProtectedFolders. Nobody chose it, so the list
+    /// of excluded files and folders does not leave it out. It need not exist: the first file creates it. The tools of the
+    /// work read its files as well, also those of a thread which writes none.
+    /// </remarks>
+    public string? OwnFolder => ownFolder;
 
     /// <summary>
     /// How many bytes are left, for a writer which learns the size of its file only while writing it.

@@ -76,6 +76,15 @@ public sealed class AppUserAgentTests
         Assert.That(AppUserAgent.ForComponent(component), Is.EqualTo($"{AppUserAgent.BASE} Component/{expectedName}"));
     }
 
+    /// <summary>
+    /// The runs of the agent team send many requests, so operators look for them by this name as well.
+    /// </summary>
+    [Test]
+    public void TheAgentTeamIsNamedByItsEnumValue()
+    {
+        Assert.That(AppUserAgent.ForComponent(AIStudio.Tools.Components.AGENT_MODE), Is.EqualTo($"{AppUserAgent.BASE} Component/AGENT_MODE"));
+    }
+
     [Test]
     public void NoComponentKeepsTheBase()
     {

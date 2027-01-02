@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.RAG;
@@ -43,12 +44,55 @@ public sealed class ToolResultOffloadingTests : ToolCallingLoopTestBase
     public async Task TheModelReadsTheBeginningAndHowToReadTheRest()
     {
         var run = await this.RunAsync(CallingOnce(), this.Policy(), OfferOf(Tool(result: LONG_RESULT)));
+        var offered = this.offloader.Offered.Single();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(run.Model.Results, Is.EqualTo(new[] { new ScriptedToolResult("call-1", OFFLOADED_RESULT, false) }));
-            Assert.That(this.offloader.Offered.Single(), Is.EqualTo(new OffloadableToolResult("call-1", TOOL_ID, LONG_RESULT, this.offloader.Offered.Single().Passages)));
+            Assert.That(offered.ToolCallId, Is.EqualTo("call-1"));
+            Assert.That(offered.ToolId, Is.EqualTo(TOOL_ID));
+            Assert.That(offered.Content, Is.EqualTo(LONG_RESULT));
             Assert.That(run.Text, Is.EqualTo(ANSWER));
+        }
+    }
+
+    /// <summary>
+    /// Somebody else may read the stored result later, whose chat knows nothing of the one the tool ran in.
+    /// </summary>
+    [Test]
+    public async Task TheCallerLearnsWhatTheResultBringsAlongBeforeTheChatTakesItOver()
+    {
+        var mailbox = new OutboundDataRequirement(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES, OutboundDataOrigin.MAILBOX, "5c9e2a7b-3f1d-4e8a-b6c4-2d7f9a1e3b5c");
+        var source = new Source("Library", "https://example.org/", SourceOrigin.TOOL);
+        var thread = new ChatThread();
+        var confidenceOfTheChat = ConfidenceLevel.HIGH;
+        var policy = new ToolCallingPolicy
+        {
+            ResultOffloader = this.offloader = new(_ =>
+            {
+                confidenceOfTheChat = thread.RequiredProviderConfidence;
+                return new(ScriptedOffloader.ID, SHOWN_CHARACTERS, ScriptedOffloader.READING_HINT);
+            }),
+        };
+
+        await this.RunAsync(CallingOnce(), policy, OfferOf(ToolReturning(new()
+        {
+            TextContent = LONG_RESULT,
+            Sources = [source],
+            RequiredProviderConfidence = ConfidenceLevel.MEDIUM,
+            RequiredDataSecurity = DataSourceSecurity.SELF_HOSTED,
+            RequiredOutboundDataRestriction = mailbox,
+        })), thread);
+
+        var offered = this.offloader.Offered.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(confidenceOfTheChat, Is.EqualTo(ConfidenceLevel.NONE), "The chat is no stricter yet, so the caller has to take what the result demands from the result.");
+            Assert.That(offered.Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM));
+            Assert.That(offered.Restrictions.DataSecurity, Is.EqualTo(DataSourceSecurity.SELF_HOSTED));
+            Assert.That(offered.Restrictions.OutboundData, Is.EqualTo(mailbox));
+            Assert.That(offered.Sources, Is.EqualTo(new[] { source }));
+            Assert.That(offered.ReturnedWebAddresses, Is.EqualTo(new[] { "https://example.org:443/behind-the-beginning" }));
         }
     }
 

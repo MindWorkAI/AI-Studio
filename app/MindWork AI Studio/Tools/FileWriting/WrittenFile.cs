@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AIStudio.Tools.FileWriting;
 
 /// <summary>
@@ -10,8 +12,10 @@ namespace AIStudio.Tools.FileWriting;
 public sealed record WrittenFile
 {
     /// <summary>
-    /// The full path of the file, as the user knows it. It stays absolute, since the file belongs to the user.
+    /// The full path of the file, as the user knows it. It is stored as it is, since the file belongs to the user. Only a
+    /// file which AI Studio keeps itself, such as one in the folder of an agent session, is stored relative to the data folder.
     /// </summary>
+    [JsonConverter(typeof(DataDirectoryRelativePathConverter))]
     public string Path { get; set; } = string.Empty;
 
     /// <summary>
