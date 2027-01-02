@@ -200,5 +200,5 @@ public partial class FileActions : MSGComponentBase
 
     private async Task Open() => await new SourceDocumentLocation(this.Path, this.PageNumber).OpenAsync(this.RustService);
 
-    private async Task ShowMail() => await MailViewerDialog.OpenDialogAsync(this.DialogService, this.mail.MailboxId, this.mail.MailId);
+    private async Task ShowMail() => await MailViewerDialog.OpenDialogAsync(this.DialogService, this.mail);
 }

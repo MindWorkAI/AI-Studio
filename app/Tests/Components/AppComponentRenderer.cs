@@ -1,17 +1,22 @@
 using System.Net;
 using System.Text.RegularExpressions;
 
+using AIStudio.AIOperations;
+using AIStudio.AIOperations.MailTrust;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
 using AIStudio.Tools.Mail;
+using AIStudio.Tools.Mail.Trust;
 using AIStudio.Tools.Rust;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.MailboxChanges;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -36,7 +41,8 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     /// <param name="webImages">Loads the images of mails from the web, or null for the one of the app, which refuses the server of a test.</param>
     /// <param name="mailMarkings">Reads how mails are marked, or null for the one of the app, which finds no index in a test.</param>
     /// <param name="mailboxChanges">Changes mailboxes, or null for a test whose components show no such change.</param>
-    public AppComponentRenderer(MailWebImages? webImages = null, MailMarkingReader? mailMarkings = null, MailboxChangeService? mailboxChanges = null)
+    /// <param name="mailTrust">Checks mails for warning signs of a fraud, or null for the one of the app, which finds no index in a test.</param>
+    public AppComponentRenderer(MailWebImages? webImages = null, MailMarkingReader? mailMarkings = null, MailboxChangeService? mailboxChanges = null, MailTrustService? mailTrust = null)
     {
         this.rustService = new RustService(this.runtime);
         this.Settings = new SettingsManager(NullLogger<SettingsManager>.Instance, this.rustService);
@@ -52,6 +58,10 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton<AIGeneratedContentDisclosureService>()
             .AddSingleton<DatabaseClientProvider>()
             .AddSingleton(provider => mailMarkings ?? new MailMarkingReader(provider.GetRequiredService<DatabaseClientProvider>()))
+            .AddSingleton<PromptInjectionGuardService>()
+            .AddSingleton<AIOperationProviderResolver>()
+            .AddSingleton<IAIOperation<MailTrustRequest, MailTrustResult>, MailTrustOperation>()
+            .AddSingleton(provider => mailTrust ?? ActivatorUtilities.CreateInstance<MailTrustService>(provider))
             .AddSingleton(webImages ?? new MailWebImages(new HTMLParser(), NullLogger<MailWebImages>.Instance))
             .AddSingleton<IJSRuntime, NoBrowser>()
             .AddSingleton<NavigationManager, NoNavigation>()
@@ -103,6 +113,19 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     });
 
     /// <summary>
+    /// Renders the content of the popover which is open in the component rendered last. Without a browser, MudBlazor shows none by itself.
+    /// </summary>
+    /// <remarks>
+    /// Call it again to see what changed. The components of each call follow those of the calls before, see Find.
+    /// </remarks>
+    /// <returns>The HTML of the content.</returns>
+    public async Task<string> RenderPopoverAsync()
+    {
+        var content = this.Find<MudPopover>().Single(popover => popover.Open).ChildContent;
+        return (await this.renderer.RenderComponentAsync<PopoverContent>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(PopoverContent.ChildContent)] = content }))).ToHtmlString();
+    }
+
+    /// <summary>
     /// Finds the components of a type which the component rendered last is made of, in the order they appeared.
     /// </summary>
     public IReadOnlyList<TComponent> Find<TComponent>() where TComponent : IComponent => this.recorder.Components.OfType<TComponent>().ToList();
@@ -145,6 +168,17 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             this.Components.Add(component);
             return component;
         }
+    }
+
+    /// <summary>
+    /// Shows the content of a popover.
+    /// </summary>
+    private sealed class PopoverContent : ComponentBase
+    {
+        [Parameter]
+        public RenderFragment? ChildContent { get; set; }
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, this.ChildContent);
     }
 
     /// <summary>

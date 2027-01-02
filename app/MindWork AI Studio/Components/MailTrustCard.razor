@@ -1,0 +1,115 @@
+@using AIStudio.Tools.Mail.Trust
+@inherits MSGComponentBase
+
+<MudCard Elevation="0" Style="width: min(36rem, 90vw);">
+    <MudCardHeader Class="pb-0">
+        <CardHeaderContent>
+            <MudText Typo="Typo.h6">
+                @T("Warning signs of a fraud")
+            </MudText>
+        </CardHeaderContent>
+    </MudCardHeader>
+    <MudCardContent Style="max-height: 50vh; overflow: auto;">
+        @if (this.IsChecking)
+        {
+            <MudText Typo="Typo.body2" Class="mb-1">
+                @T("AI Studio is checking the mail.")
+            </MudText>
+            <MudProgressLinear Indeterminate="@true" Color="Color.Primary" Size="Size.Small" Class="mb-4"/>
+        }
+
+        @if (this.Notice.Length > 0)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
+                <MudJustifiedText Typo="Typo.body2">
+                    @this.Notice
+                </MudJustifiedText>
+            </MudAlert>
+        }
+
+        @if (this.Assessment?.ShownLevel is { } level)
+        {
+            <div class="d-flex align-center gap-2">
+                <MudIcon Icon="@level.Icon" Color="@level.Color"/>
+                <MudText Typo="Typo.subtitle1">
+                    <b>@level.Label</b>
+                </MudText>
+            </div>
+            <MudJustifiedText Typo="Typo.body2" Class="mb-4">
+                @level.Explanation
+            </MudJustifiedText>
+        }
+
+        @if (this.Assessment?.Facts is { } facts)
+        {
+            <MudText Typo="Typo.subtitle2">
+                @T("What AI Studio found out")
+            </MudText>
+            <div class="mb-4">
+                @foreach (var finding in this.GetFindings(facts))
+                {
+                    <div class="d-flex gap-2 mb-1">
+                        <MudIcon Icon="@finding.Icon" Color="@finding.Color" Size="Size.Small"/>
+                        <MudText Typo="Typo.body2" Style="min-width: 0; overflow-wrap: anywhere;">
+                            @finding.Text
+                        </MudText>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (this.Assessment?.Rating is { } rating)
+        {
+            @* A model wrote the reasons after it read the mail, so they are text only, without links or formatting. *@
+            <MudText Typo="Typo.subtitle2">
+                @T("What the AI model says about it")
+            </MudText>
+            <ul class="ml-4 mb-2 mud-typography mud-typography-body2" style="overflow-wrap: anywhere;">
+                @foreach (var reason in rating.Reasons)
+                {
+                    <li>@reason</li>
+                }
+            </ul>
+
+            @if (rating.Level < this.Assessment.Level)
+            {
+                <MudJustifiedText Typo="Typo.body2" Class="mb-2">
+                    @string.Format(T("Going by the content alone, the AI model chose the level '{0}'. What AI Studio found out weighs more."), rating.Level.Label)
+                </MudJustifiedText>
+            }
+
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
+                @DescribeOrigin(rating)
+            </MudText>
+        }
+
+        @if (this.Assessment is null && this.Notice.Length is 0)
+        {
+            <MudJustifiedText Typo="Typo.body2" Class="mb-4">
+                @TA("AI Studio first looks by itself at the sender, the links, and the attachments, and at what your mail server found out about the sender. Then an AI model reads the mail and rates it.")
+            </MudJustifiedText>
+        }
+
+        @if (this.CanCheck)
+        {
+            <MudJustifiedText Typo="Typo.body2" Class="mb-4">
+                @this.DescribeRecipient()
+            </MudJustifiedText>
+        }
+
+        <MudJustifiedText Typo="Typo.body2">
+            @TA("The rating may be wrong, so stay careful with unexpected mails.")
+        </MudJustifiedText>
+    </MudCardContent>
+    <MudCardActions>
+        @if (this.CanCheck)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AppIcons.MAIL_TRUST" Disabled="@this.IsChecking" OnClick="@this.OnCheck">
+                @(this.Assessment?.Rating is null ? T("Check this mail") : T("Check again"))
+            </MudButton>
+        }
+        <MudButton Variant="Variant.Filled" OnClick="@this.OnClose">
+            @T("Close")
+        </MudButton>
+    </MudCardActions>
+</MudCard>

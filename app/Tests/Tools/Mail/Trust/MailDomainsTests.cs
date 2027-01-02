@@ -21,6 +21,12 @@ public sealed class MailDomainsTests
     [TestCase("xn--\u00FC.example", "xn--\u00FC.example", Description = "What cannot be decoded stays as it is.")]
     public void ADomainIsComparedInUnicodeAndLowerCase(string domain, string normalized) => Assert.That(MailDomains.Normalize(domain), Is.EqualTo(normalized));
 
+    [TestCase("bank.example", "bank.example")]
+    [TestCase("m\u00FCller.example", "m\u00FCller.example (xn--mller-kva.example)")]
+    [TestCase("b\u0430nk.example", "b\u0430nk.example (xn--bnk-6cd.example)", Description = "The letter in the middle is a Cyrillic one.")]
+    [TestCase("\u00FC..example", "\u00FC..example", Description = "What cannot be encoded stays as it is.")]
+    public void ADomainIsShownSoThatNobodyTakesItForAnother(string domain, string description) => Assert.That(MailDomains.Describe(domain), Is.EqualTo(description));
+
     [TestCase("example.org", "example.org")]
     [TestCase("mail.news.example.org", "example.org")]
     [TestCase("mail.example.co.uk", "example.co.uk")]

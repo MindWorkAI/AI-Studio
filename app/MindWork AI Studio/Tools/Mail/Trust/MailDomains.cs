@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using System.Text;
 
 namespace AIStudio.Tools.Mail.Trust;
 
@@ -59,6 +60,29 @@ public static class MailDomains
         catch (ArgumentException)
         {
             return trimmedDomain;
+        }
+    }
+
+    /// <summary>
+    /// Writes a domain so that the user can tell it from one which looks the same.
+    /// </summary>
+    /// <remarks>
+    /// With a single Cyrillic letter in it, a domain can read exactly like "bank.example". Only the form for the Internet shows the difference.
+    /// </remarks>
+    /// <param name="domain">The domain in Unicode.</param>
+    /// <returns>The domain, followed by its form for the Internet when it has letters beyond ASCII.</returns>
+    public static string Describe(string domain)
+    {
+        if (Ascii.IsValid(domain))
+            return domain;
+
+        try
+        {
+            return $"{domain} ({new IdnMapping { AllowUnassigned = true }.GetAscii(domain)})";
+        }
+        catch (ArgumentException)
+        {
+            return domain;
         }
     }
 

@@ -125,7 +125,8 @@
                        row above. They show on hover only: the focus comes back to the button when the
                        dialog closes, or the file manager does, and a tooltip shown on focus would then
                        stay until the user clicks somewhere else. The title opens the file, the page, or
-                       the mail, so the actions only copy and find it; for a mail, there are none. *@
+                       the mail, so the actions only copy and find it. For a mail, there are none of
+                       these, but a check for warning signs of a fraud. *@
                     <div class="source-entry-actions">
                         <FileActions Path="@(entry.Document?.Path ?? entry.Link)" ShowOpen="@false" TooltipPlacement="Placement.Left" OnExistenceChecked="@(exists => this.NoteExistence(entry, exists))"/>
 
@@ -134,6 +135,11 @@
                             <MudTooltip Text="@T("Copy the citation")" Placement="Placement.Left">
                                 <MudIconButton Icon="@AppIcons.COPY_CITATION" Size="Size.Small" Class="icon-button-compact" OnClick="@(() => this.CopyCitation(reference))"/>
                             </MudTooltip>
+                        }
+
+                        @if (entry.Mail is { } checkedMail)
+                        {
+                            <MailTrustInfo @key="@checkedMail" Mail="@checkedMail" Assessment="@this.mailAssessments.GetValueOrDefault(checkedMail)" ChatProviderIdFunc="@this.ChatProviderIdFunc"/>
                         }
 
                         @if (entry.Passages.Count > 0)

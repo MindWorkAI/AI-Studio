@@ -11,4 +11,9 @@ public sealed record MailTrustAssessment(MailTrustFacts Facts, MailTrustRating? 
     /// The level of the mail, which is never better than the facts allow, or null when no model rated it.
     /// </summary>
     public MailTrustLevel? Level => this.Rating is { } rating ? MailTrustLimits.Apply(rating.Level, this.Facts) : null;
+
+    /// <summary>
+    /// The level the user sees. Without a model, nothing speaks for a mail, but what AI Studio found out may suffice to speak against it.
+    /// </summary>
+    public MailTrustLevel? ShownLevel => this.Level ?? (MailTrustLimits.BestLevelFor(this.Facts) is >= MailTrustLevel.SUSPICIOUS and var level ? level : null);
 }

@@ -1,4 +1,5 @@
 using AIStudio.Tools.Mail;
+using AIStudio.Tools.Mail.Trust;
 
 using Microsoft.AspNetCore.Components;
 
@@ -26,10 +27,25 @@ public partial class MailViewer : MSGComponentBase
     public MailViewLoader Loader { get; set; } = null!;
 
     /// <summary>
+    /// Where the mail is, so that the user can check it for warning signs of a fraud, or null to leave that out.
+    /// </summary>
+    [Parameter]
+    public SourceMailLocation? Location { get; set; }
+
+    /// <summary>
+    /// Gives the ID of the provider of the chat, which checks the mail for warning signs unless the user picked another one for that. Null where there is no chat.
+    /// </summary>
+    [Parameter]
+    public Func<string?>? ChatProviderIdFunc { get; set; }
+
+    /// <summary>
     /// Tells the subject of the mail once it is known, empty when the mail has none.
     /// </summary>
     [Parameter]
     public EventCallback<string> OnSubjectRead { get; set; }
+
+    [Inject]
+    private MailTrustService MailTrustService { get; init; } = null!;
 
     [Inject]
     private ILogger<MailViewer> Logger { get; init; } = null!;
@@ -42,6 +58,11 @@ public partial class MailViewer : MSGComponentBase
     private CancellationToken closingToken;
 
     private MailView? mail;
+
+    /// <summary>
+    /// What is known about the warning signs of the mail, or null when nobody checked it.
+    /// </summary>
+    private MailTrustAssessment? assessment;
 
     /// <summary>
     /// What AI Studio does right now, empty when it is done.
@@ -72,12 +93,21 @@ public partial class MailViewer : MSGComponentBase
         // Taken before the first await: Blazor may dispose the component meanwhile, see "Loops of a component" in app/AGENTS.md:
         this.closingToken = this.closing.Token;
         await base.OnInitializedAsync();
-        await this.LoadAsync();
+        this.ApplyFilters([], [ Event.MAIL_TRUST_RATED ]);
+        await Task.WhenAll(this.ReadAssessmentAsync(), this.LoadAsync());
     }
 
     #endregion
 
     #region Overrides of MSGComponentBase
+
+    protected override async Task ProcessIncomingMessage<T>(ComponentBase? sendingComponent, Event triggeredEvent, T? data) where T : default
+    {
+        if (triggeredEvent is not Event.MAIL_TRUST_RATED || data is not SourceMailLocation ratedMail || ratedMail != this.Location)
+            return;
+
+        await this.ReadAssessmentAsync();
+    }
 
     protected override void DisposeResources()
     {
@@ -87,6 +117,26 @@ public partial class MailViewer : MSGComponentBase
     }
 
     #endregion
+
+    private async Task ReadAssessmentAsync()
+    {
+        if (this.Location is not { } location)
+            return;
+
+        try
+        {
+            this.assessment = (await this.MailTrustService.ReadKnownAsync([location], this.closingToken)).GetValueOrDefault(location);
+            this.StateHasChanged();
+        }
+        catch (Exception) when (this.closingToken.IsCancellationRequested)
+        {
+            // The user closed the viewer.
+        }
+        catch (Exception exception)
+        {
+            this.Logger.LogWarning(exception, "Could not read the rating of the mail in the viewer.");
+        }
+    }
 
     /// <remarks>
     /// Reading a mail may mean converting megabytes of HTML, so all of it runs beside the thread which renders the window.

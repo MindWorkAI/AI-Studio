@@ -1,0 +1,21 @@
+@inherits MSGComponentBase
+
+<div class="d-flex">
+    @if (this.ShowsLabel)
+    {
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@this.Icon" Color="@this.Color" OnClick="@this.ToggleCard">
+            @(this.ShownLevel is null ? T("Check for warning signs") : this.Description)
+        </MudButton>
+    }
+    else
+    {
+        @* On hover only, like the other actions of a source, see SourcesList. *@
+        <MudTooltip Text="@this.Description" Placement="Placement.Left" ShowOnFocus="@false">
+            <MudIconButton Icon="@this.Icon" Color="@this.Color" Size="Size.Small" Class="icon-button-compact" OnClick="@this.ToggleCard"/>
+        </MudTooltip>
+    }
+
+    <MudPopover Open="@this.isCardOpen" AnchorOrigin="@(this.ShowsLabel ? Origin.BottomLeft : Origin.BottomRight)" TransformOrigin="@(this.ShowsLabel ? Origin.TopLeft : Origin.TopRight)" DropShadow="@true" Class="border-solid border-4 rounded-lg">
+        <MailTrustCard Assessment="@this.ShownAssessment" Notice="@this.notice" Recipient="@this.recipient" IsChecking="@this.isChecking" OnCheck="@this.CheckAsync" OnClose="@this.ToggleCard"/>
+    </MudPopover>
+</div>

@@ -325,7 +325,7 @@
                                 </ContentPresentationView>
                                 @if (textContent.Sources.Count > 0)
                                 {
-                                    <SourcesList @ref="this.sourcesList" Sources="@textContent.Sources" Passages="@textContent.SourcePassages"/>
+                                    <SourcesList @ref="this.sourcesList" Sources="@textContent.Sources" Passages="@textContent.SourcePassages" ChatProviderIdFunc="@this.GetChatProviderId"/>
                                 }
 
                                 @if (this.ResultStoreFunc is { } resultStoreFunc && this.StoredResults is { Count: > 0 } storedResults)
