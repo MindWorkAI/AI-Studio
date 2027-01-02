@@ -80,7 +80,7 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
         // The user chooses the folders in the chat, and confirms every call there, see FindFilesTool:
         VisibleIn = new()
         {
-            AllowedComponents = [Components.CHAT],
+            AllowedComponents = [Components.CHAT, Components.AGENT_MODE],
         },
 
         // The minimum provider confidence is that of the collection, see FileWritingToolCollection:

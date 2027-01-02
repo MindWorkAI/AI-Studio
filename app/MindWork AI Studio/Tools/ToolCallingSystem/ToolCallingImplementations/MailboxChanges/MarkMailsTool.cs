@@ -41,8 +41,8 @@ public sealed class MarkMailsTool(SettingsManager settingsManager, MailboxRetrie
         Id = ToolSelectionRules.MARK_MAILS_TOOL_ID,
         ImplementationKey = ToolSelectionRules.MARK_MAILS_TOOL_ID,
 
-        // Only a chat shows what changed, and lets the user undo it, see MailboxChangesList:
-        VisibleIn = new ToolVisibilityDefinition { AllowedComponents = [Components.CHAT] },
+        // Only a chat and the agent team show what changed, and let the user undo it, see MailboxChangesList:
+        VisibleIn = new ToolVisibilityDefinition { AllowedComponents = [Components.CHAT, Components.AGENT_MODE] },
 
         // No minimum confidence of its own: the collection states it, see MailboxChangeToolCollection.
         SystemPromptInstructions = """

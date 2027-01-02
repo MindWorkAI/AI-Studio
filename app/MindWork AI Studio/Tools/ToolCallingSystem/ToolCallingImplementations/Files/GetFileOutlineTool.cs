@@ -81,7 +81,7 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
         // The user chooses the folders in the chat, and confirms every call there, as for Read File:
         VisibleIn = new ToolVisibilityDefinition
         {
-            AllowedComponents = [Components.CHAT]
+            AllowedComponents = [Components.CHAT, Components.AGENT_MODE]
         },
 
         // The minimum provider confidence is that of the collection, see FilesToolCollection:

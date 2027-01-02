@@ -84,10 +84,10 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         Id = ToolSelectionRules.READ_RESULT_TOOL_ID,
         ImplementationKey = ToolSelectionRules.READ_RESULT_TOOL_ID,
 
-        // Only a chat stores results, see ChatCalculationResults:
+        // Only a chat and the runs of the agent team store results, see ICalculationResultPlace:
         VisibleIn = new()
         {
-            AllowedComponents = [Components.CHAT],
+            AllowedComponents = [Components.CHAT, Components.AGENT_MODE],
         },
 
         Activation = ToolActivation.CONTEXT,

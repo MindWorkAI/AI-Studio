@@ -40,8 +40,8 @@ public sealed class CreateMailFolderTool(SettingsManager settingsManager, Mailbo
         Id = ToolSelectionRules.CREATE_MAIL_FOLDER_TOOL_ID,
         ImplementationKey = ToolSelectionRules.CREATE_MAIL_FOLDER_TOOL_ID,
 
-        // The tools which change mailboxes go together, and only a chat lets the user undo what the other ones do:
-        VisibleIn = new ToolVisibilityDefinition { AllowedComponents = [Components.CHAT] },
+        // The tools which change mailboxes go together, and only a chat and the agent team let the user undo what the other ones do:
+        VisibleIn = new ToolVisibilityDefinition { AllowedComponents = [Components.CHAT, Components.AGENT_MODE] },
 
         // No minimum confidence of its own: the collection states it, see MailboxChangeToolCollection.
         SystemPromptInstructions = """

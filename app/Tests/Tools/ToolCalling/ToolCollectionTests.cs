@@ -398,7 +398,9 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
             foreach (var tool in tools)
             {
                 Assert.That(tool.OutboundData, Is.EqualTo(ToolOutboundData.CONFIGURED_SERVICE));
-                Assert.That(tool.GetDefinition().VisibleIn.AllowedComponents, Is.EqualTo(new[] { AIStudio.Tools.Components.CHAT }), "Only a chat lets the user undo a change.");
+                Assert.That(tool.GetDefinition().VisibleIn.IsVisibleIn(AIStudio.Tools.Components.CHAT), Is.True);
+                Assert.That(tool.GetDefinition().VisibleIn.AllowedComponents.Except([AIStudio.Tools.Components.CHAT, AIStudio.Tools.Components.AGENT_MODE]), Is.Empty, "Only a chat and the agent team let the user undo a change.");
+                Assert.That(tool.GetDefinition().VisibleIn.IsVisibleIn(AIStudio.Tools.Components.AGENT_MODE), Is.EqualTo(tool.ApprovalRequirement is not ToolApprovalRequirement.EVERY_CALL), "A run of the agent team cannot ask about a single call.");
             }
         }
     }

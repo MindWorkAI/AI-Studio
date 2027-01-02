@@ -81,7 +81,7 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         // The user chooses the folders in the chat, and confirms every call there, see FindFilesTool:
         VisibleIn = new()
         {
-            AllowedComponents = [Components.CHAT],
+            AllowedComponents = [Components.CHAT, Components.AGENT_MODE],
         },
 
         // The same level as for the other tools which write files, for the same reason, see FileWritingToolCollection:
