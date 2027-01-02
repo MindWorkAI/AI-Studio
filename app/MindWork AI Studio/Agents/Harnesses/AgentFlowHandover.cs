@@ -10,12 +10,12 @@ public sealed class AgentFlowHandover
     /// <summary>
     /// The ID of the station the work comes from.
     /// </summary>
-    public string From { get; set; } = string.Empty;
+    public AgentStationId From { get; set; }
 
     /// <summary>
     /// The ID of the station the work goes to.
     /// </summary>
-    public string To { get; set; } = string.Empty;
+    public AgentStationId To { get; set; }
 
     /// <summary>
     /// How the work gets there.

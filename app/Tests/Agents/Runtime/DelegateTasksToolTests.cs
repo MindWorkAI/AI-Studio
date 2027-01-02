@@ -34,7 +34,7 @@ public sealed class DelegateTasksToolTests : ControlToolTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(run.Delegations.Select(delegation => delegation.StepId), Is.EqualTo(new[] { 1, 2 }));
-            Assert.That(run.Delegations.Select(delegation => delegation.RoleId), Is.EqualTo(new[] { "search", "compute" }));
+            Assert.That(run.Delegations.Select(delegation => delegation.RoleId.Value), Is.EqualTo(new[] { "search", "compute" }));
             Assert.That(run.Delegations[0].Instructions, Is.EqualTo("Find the price."));
             Assert.That(run.Delegations[1].Instructions, Is.EqualTo($"Compute it. {FakeRuntime.REDACTION_MARKER}"));
         }
@@ -214,10 +214,10 @@ public sealed class DelegateTasksToolTests : ControlToolTestBase
         {
             Steps =
             [
-                new() { Id = 1, RoleId = "search", Instructions = "Find the price.", IsSearchRequest = true },
-                new() { Id = 2, RoleId = "compute", Instructions = "Compute the total." },
-                new() { Id = 3, RoleId = "compute", Instructions = "Compare both.", DependsOn = [1, 2] },
-                new() { Id = 4, RoleId = "review", Instructions = "Check everything." },
+                new() { Id = 1, RoleId = new("search"), Instructions = "Find the price.", IsSearchRequest = true },
+                new() { Id = 2, RoleId = new("compute"), Instructions = "Compute the total." },
+                new() { Id = 3, RoleId = new("compute"), Instructions = "Compare both.", DependsOn = [1, 2] },
+                new() { Id = 4, RoleId = new("review"), Instructions = "Check everything." },
             ],
         };
 

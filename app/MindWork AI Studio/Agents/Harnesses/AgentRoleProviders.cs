@@ -17,7 +17,7 @@ public static class AgentRoleProviders
     /// </summary>
     /// <param name="harnessId">The ID of the team.</param>
     /// <param name="roleId">The ID of the role.</param>
-    public static string KeyOf(string harnessId, string roleId) => $"{harnessId}{SEPARATOR}{roleId}";
+    public static string KeyOf(AgentHarnessId harnessId, AgentRoleId roleId) => $"{harnessId}{SEPARATOR}{roleId}";
 
     /// <summary>
     /// Whether a text may be a key of the tables. It says nothing about whether the team exists, which a plugin may bring.
@@ -26,7 +26,7 @@ public static class AgentRoleProviders
     public static bool IsValidKey(string key)
     {
         var parts = key.Split(SEPARATOR);
-        return parts.Length is 1 or 2 && parts.All(AgentHarnessIds.IsValid);
+        return parts.Length is 1 or 2 && parts.All(AgentTextIds.IsValid);
     }
 
     /// <summary>
@@ -43,7 +43,7 @@ public static class AgentRoleProviders
     /// <param name="organizationTable">What the organization chose, see DataAgentMode.ProviderByRole.</param>
     /// <param name="isOrganizationTableLocked">Whether the organization fixed its entries rather than preset them.</param>
     /// <param name="userTable">What the user chose, see DataAgentMode.UserProviderByRole.</param>
-    public static IReadOnlyList<string> CandidatesOf(string harnessId, string roleId, string? sessionProviderId, IReadOnlyDictionary<string, string> organizationTable, bool isOrganizationTableLocked, IReadOnlyDictionary<string, string> userTable)
+    public static IReadOnlyList<string> CandidatesOf(AgentHarnessId harnessId, AgentRoleId roleId, string? sessionProviderId, IReadOnlyDictionary<string, string> organizationTable, bool isOrganizationTableLocked, IReadOnlyDictionary<string, string> userTable)
     {
         var ofTheOrganization = EntriesOf(harnessId, roleId, organizationTable);
         if (isOrganizationTableLocked && ofTheOrganization.Count > 0)
@@ -58,10 +58,10 @@ public static class AgentRoleProviders
         return candidates;
     }
 
-    private static List<string> EntriesOf(string harnessId, string roleId, IReadOnlyDictionary<string, string> table)
+    private static List<string> EntriesOf(AgentHarnessId harnessId, AgentRoleId roleId, IReadOnlyDictionary<string, string> table)
     {
         List<string> entries = [];
-        foreach (var key in (string[])[KeyOf(harnessId, roleId), harnessId])
+        foreach (var key in (string[])[KeyOf(harnessId, roleId), harnessId.Value])
             if (table.TryGetValue(key, out var providerId) && !string.IsNullOrWhiteSpace(providerId))
                 entries.Add(providerId);
 

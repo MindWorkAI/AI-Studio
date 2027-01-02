@@ -60,5 +60,5 @@ public sealed class AgentRoleProvidersTests
     public void AKeyNamesATeamOrOneOfItsRoles(string key, bool isValid) => Assert.That(AgentRoleProviders.IsValidKey(key), Is.EqualTo(isValid));
 
     private static IReadOnlyList<string> CandidatesOf(string roleId, string? sessionProviderId, IReadOnlyDictionary<string, string> organizationTable, bool isLocked, IReadOnlyDictionary<string, string> userTable) =>
-        AgentRoleProviders.CandidatesOf("team", roleId, sessionProviderId, organizationTable, isLocked, userTable);
+        AgentRoleProviders.CandidatesOf(new("team"), new(roleId), sessionProviderId, organizationTable, isLocked, userTable);
 }

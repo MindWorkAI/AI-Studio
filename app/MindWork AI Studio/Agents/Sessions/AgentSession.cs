@@ -59,7 +59,7 @@ public sealed class AgentSession
     /// <summary>
     /// The ID of the team which does the task.
     /// </summary>
-    public string HarnessId { get; set; } = string.Empty;
+    public AgentHarnessId HarnessId { get; set; }
 
     /// <summary>
     /// The name the team had when the session was created, for when nobody knows the team any more, e.g., since its plugin is gone.
@@ -98,7 +98,7 @@ public sealed class AgentSession
     /// <summary>
     /// The ID of the provider which each role uses, by the ID of the role. A role which is missing uses the provider of the settings.
     /// </summary>
-    public Dictionary<string, string> ProviderIdByRole { get; set; } = [];
+    public Dictionary<AgentRoleId, string> ProviderIdByRole { get; set; } = [];
 
     /// <summary>
     /// What the team may use at most.

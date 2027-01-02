@@ -106,7 +106,7 @@ public static class JsonRoundTrips
             failures);
 
         AddLoss(chat, WorkspaceBehaviour.JSON_OPTIONS, failures);
-        AddLoss(new AgentSession { Name = "Trim smoke test", Restrictions = restrictions, Flow = new() { Stations = [new() { Id = "research", Kind = AgentFlowStationKind.ROLES, RoleIds = ["research"] }], Handovers = [new() { From = "task", To = "research", Kind = AgentFlowHandoverKind.NEXT, MaximumTimes = 2 }] }, Plan = new() { Goal = "A goal", Steps = [new() { Id = 1, DependsOn = [1] }] }, ProviderIdByRole = { ["research"] = "1" } }, AgentModeJson.OPTIONS, failures);
+        AddLoss(new AgentSession { Name = "Trim smoke test", Restrictions = restrictions, HarnessId = new("a_team"), Flow = new() { Stations = [new() { Id = new("research"), Kind = AgentFlowStationKind.ROLES, RoleIds = [new("research")] }], Handovers = [new() { From = new("task"), To = new("research"), Kind = AgentFlowHandoverKind.NEXT, MaximumTimes = 2 }] }, Plan = new() { Goal = "A goal", Steps = [new() { Id = 1, RoleId = new("research"), DependsOn = [1] }] }, ProviderIdByRole = { [new("research")] = "1" } }, AgentModeJson.OPTIONS, failures);
         AddLoss(new AgentMaterial { Title = "Trim smoke test", Restrictions = restrictions, Sources = [new("A page", "https://example.org/page", SourceOrigin.TOOL)], WebAddressesFromTools = ["https://example.org/page"] }, AgentModeJson.OPTIONS, failures);
         AddLoss(new List<AgentMaterialPassage> { new() { Start = 1, End = 2, Passage = new() { Text = "A", SurroundingContent = ["B"] } } }, AgentModeJson.OPTIONS, failures);
         AddLoss(new AgentSessionEvent { Kind = AgentSessionEventKind.RUN_STARTED, RunId = 1 }, AgentModeJson.LINE_OPTIONS, failures);

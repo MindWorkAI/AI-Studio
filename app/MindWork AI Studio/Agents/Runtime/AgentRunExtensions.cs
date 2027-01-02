@@ -27,7 +27,7 @@ public static class AgentRunExtensions
         public IReadOnlyList<AgentRoleReadiness> GetRolesToDelegateTo()
         {
             var roleIds = run.Flow.GetRolesToDelegateTo(run.Role.Id);
-            return [..run.TeamRoles.Where(role => roleIds.Contains(role.Role.Id, StringComparer.Ordinal))];
+            return [..run.TeamRoles.Where(role => roleIds.Contains(role.Role.Id))];
         }
 
         /// <summary>
@@ -39,6 +39,6 @@ public static class AgentRunExtensions
         /// Whether a role decides whether the work is good.
         /// </summary>
         /// <param name="roleId">The ID of the role.</param>
-        public bool IsReviewer(string roleId) => run.Flow.IsDecidedBy(roleId);
+        public bool IsReviewer(AgentRoleId roleId) => run.Flow.IsDecidedBy(roleId);
     }
 }

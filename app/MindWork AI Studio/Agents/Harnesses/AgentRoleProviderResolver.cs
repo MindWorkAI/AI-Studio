@@ -20,7 +20,7 @@ public sealed class AgentRoleProviderResolver(SettingsManager settingsManager)
     /// <param name="roleId">The ID of the role.</param>
     /// <param name="sessionProviderId">The provider chosen for this role in a session, or null without one.</param>
     /// <returns>The provider, or Provider.NONE when not even the default of the app may work for the agent team.</returns>
-    public Settings.Provider Resolve(string harnessId, string roleId, string? sessionProviderId = null)
+    public Settings.Provider Resolve(AgentHarnessId harnessId, AgentRoleId roleId, string? sessionProviderId = null)
     {
         var settings = settingsManager.ConfigurationData.AgentMode;
         var candidates = AgentRoleProviders.CandidatesOf(harnessId, roleId, sessionProviderId, settings.ProviderByRole, DataAgentMode.IsProviderByRoleLocked, settings.UserProviderByRole);

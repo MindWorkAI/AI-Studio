@@ -8,7 +8,7 @@ public sealed class AgentRoleDefinition
     /// <summary>
     /// The ID of the role within its team, e.g., research. The models read it as well.
     /// </summary>
-    public required string Id { get; init; }
+    public required AgentRoleId Id { get; init; }
 
     /// <summary>
     /// The name of the role, in the language of the app. It names the work rather than a person, e.g., Research.

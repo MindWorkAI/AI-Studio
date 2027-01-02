@@ -11,7 +11,7 @@ namespace AIStudio.Agents.Harnesses.BusinessTeam;
 /// </remarks>
 internal static class ProcessingRole
 {
-    public const string ID = "processing";
+    public static readonly AgentRoleId ID = new("processing");
 
     private const string PROMPT =
         """

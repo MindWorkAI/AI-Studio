@@ -46,7 +46,7 @@ internal static class AgentModeArguments
     /// <param name="arguments">The arguments the model passed.</param>
     /// <param name="roles">The roles the model may name.</param>
     /// <exception cref="ArgumentException">The argument is missing, or names none of them.</exception>
-    public static string ReadRole(JsonElement arguments, IReadOnlyList<AgentRoleReadiness> roles) => ToolArgumentReader.ReadRequiredChoice(arguments, ROLE_ARGUMENT, IdsOf(roles));
+    public static AgentRoleId ReadRole(JsonElement arguments, IReadOnlyList<AgentRoleReadiness> roles) => new(ToolArgumentReader.ReadRequiredChoice(arguments, ROLE_ARGUMENT, IdsOf(roles)));
 
     /// <summary>
     /// Reads the number of a step, and finds the step in the plan.
@@ -88,10 +88,10 @@ internal static class AgentModeArguments
     }
 
     /// <summary>
-    /// The IDs of roles, for a schema.
+    /// The IDs of roles as texts, for a schema.
     /// </summary>
     /// <param name="roles">The roles.</param>
-    public static string[] IdsOf(IReadOnlyList<AgentRoleReadiness> roles) => [..roles.Select(role => role.Role.Id)];
+    public static string[] IdsOf(IReadOnlyList<AgentRoleReadiness> roles) => [..roles.Select(role => role.Role.Id.Value)];
 
     /// <summary>
     /// Lists roles with what they are there for, as an indented list for the instructions of a tool.

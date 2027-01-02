@@ -11,14 +11,14 @@ namespace AIStudio.Agents.Harnesses.BusinessTeam;
 /// </remarks>
 public sealed class BusinessTeamHarness : IAgentHarness
 {
-    private const string TASK = "task";
-    private const string PLANNING = "planning";
-    private const string PLAN_APPROVAL = "plan_approval";
-    private const string COORDINATION = "coordination";
-    private const string WORK = "work";
-    private const string WRITING = "writing";
-    private const string REVIEW = "review";
-    private const string RESULT = "result";
+    private static readonly AgentStationId TASK = new("task");
+    private static readonly AgentStationId PLANNING = new("planning");
+    private static readonly AgentStationId PLAN_APPROVAL = new("plan_approval");
+    private static readonly AgentStationId COORDINATION = new("coordination");
+    private static readonly AgentStationId WORK = new("work");
+    private static readonly AgentStationId WRITING = new("writing");
+    private static readonly AgentStationId REVIEW = new("review");
+    private static readonly AgentStationId RESULT = new("result");
 
     /// <summary>
     /// How often the review may ask for changes.
@@ -37,7 +37,7 @@ public sealed class BusinessTeamHarness : IAgentHarness
 
         return new()
         {
-            Id = AgentHarnessIds.BUSINESS_TEAM,
+            Id = AgentHarnessId.BUSINESS_TEAM,
             Name = TB("Business Team"),
             Description = TB("Works on larger office tasks, from research and calculations to sorting mails and writing documents."),
             Icon = AppIcons.AGENT_BUSINESS_TEAM,
@@ -71,5 +71,5 @@ public sealed class BusinessTeamHarness : IAgentHarness
         };
     }
 
-    private static AgentFlowStation StationOf(string id, AgentRoleDefinition role, bool isRequired = false) => new() { Id = id, Kind = AgentFlowStationKind.ROLES, Name = role.Name, RoleIds = [role.Id], IsRequired = isRequired };
+    private static AgentFlowStation StationOf(AgentStationId id, AgentRoleDefinition role, bool isRequired = false) => new() { Id = id, Kind = AgentFlowStationKind.ROLES, Name = role.Name, RoleIds = [role.Id], IsRequired = isRequired };
 }

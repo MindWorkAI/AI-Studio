@@ -1,3 +1,5 @@
+using AIStudio.Agents.Harnesses;
+
 namespace AIStudio.Agents.Runtime;
 
 /// <summary>
@@ -11,7 +13,7 @@ namespace AIStudio.Agents.Runtime;
 /// <param name="Title">What the task is about, in a few words.</param>
 /// <param name="Instructions">What the role has to do.</param>
 /// <param name="MaterialIds">The IDs of the materials which the role is to read. All of them exist.</param>
-public sealed record AgentDelegation(int StepId, string RoleId, string Title, string Instructions, IReadOnlyList<string> MaterialIds)
+public sealed record AgentDelegation(int StepId, AgentRoleId RoleId, string Title, string Instructions, IReadOnlyList<string> MaterialIds)
 {
     /// <summary>
     /// Whether the role is to search outside AI Studio, knowing nothing but the instructions.

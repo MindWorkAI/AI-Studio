@@ -36,10 +36,10 @@ public sealed class TeamsOfTheAppTests
         ..typeof(IAgentHarness).Assembly.GetTypes()
             .Where(type => type.IsAssignableTo(typeof(IAgentHarness)) && type is { IsAbstract: false })
             .Select(type => ((IAgentHarness)Activator.CreateInstance(type)!).GetDefinition())
-            .OrderBy(team => team.Id, StringComparer.Ordinal),
+            .OrderBy(team => team.Id.Value, StringComparer.Ordinal),
     ];
 
-    private static AgentHarnessDefinition BusinessTeam => Teams.Single(team => team.Id == AgentHarnessIds.BUSINESS_TEAM);
+    private static AgentHarnessDefinition BusinessTeam => Teams.Single(team => team.Id == AgentHarnessId.BUSINESS_TEAM);
 
     [Test]
     public void EveryTeamIsSound()
@@ -145,7 +145,7 @@ public sealed class TeamsOfTheAppTests
 
     private static AgentTeamReadiness WithTools(Func<string, bool> isAvailable) => AgentTeamReadiness.Of(BusinessTeam, areToolsEnabled: true, AgentToolCatalog.RIGHTS_BY_TOOL_ID.Keys.Where(isAvailable).ToHashSet(StringComparer.Ordinal));
 
-    private static IEnumerable<string> IdsOf(IEnumerable<AgentRoleReadiness> roles) => roles.Select(role => role.Role.Id);
+    private static IEnumerable<string> IdsOf(IEnumerable<AgentRoleReadiness> roles) => roles.Select(role => role.Role.Id.Value);
 
     private static string Render()
     {

@@ -12,7 +12,7 @@ namespace AIStudio.Agents.Harnesses.BusinessTeam;
 /// </remarks>
 internal static class ResearchRole
 {
-    public const string ID = "research";
+    public static readonly AgentRoleId ID = new("research");
 
     private const string PROMPT =
         """

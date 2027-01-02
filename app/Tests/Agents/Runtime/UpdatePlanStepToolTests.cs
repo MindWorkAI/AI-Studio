@@ -72,7 +72,7 @@ public sealed class UpdatePlanStepToolTests : ControlToolTestBase
     {
         Plan = new()
         {
-            Steps = [..statuses.Select((status, index) => new AgentPlanStep { Id = index + 1, Title = $"Step number {index + 1}", RoleId = "compute", Status = status }), new AgentPlanStep { Id = statuses.Length + 1, RoleId = "review" }],
+            Steps = [..statuses.Select((status, index) => new AgentPlanStep { Id = index + 1, Title = $"Step number {index + 1}", RoleId = new("compute"), Status = status }), new AgentPlanStep { Id = statuses.Length + 1, RoleId = new("review") }],
         },
     };
 

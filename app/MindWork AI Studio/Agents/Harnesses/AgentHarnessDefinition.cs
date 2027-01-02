@@ -12,7 +12,7 @@ public sealed class AgentHarnessDefinition
     /// <summary>
     /// The ID of the team, e.g., business_team. Sessions and settings keep it, so it never changes.
     /// </summary>
-    public required string Id { get; init; }
+    public required AgentHarnessId Id { get; init; }
 
     /// <summary>
     /// The name of the team, in the language of the app.
@@ -44,5 +44,5 @@ public sealed class AgentHarnessDefinition
     /// </summary>
     /// <param name="roleId">The ID of the role.</param>
     /// <returns>The role, or null when the team has none with this ID.</returns>
-    public AgentRoleDefinition? FindRole(string roleId) => this.Roles.FirstOrDefault(role => role.Id == roleId);
+    public AgentRoleDefinition? FindRole(AgentRoleId roleId) => this.Roles.FirstOrDefault(role => role.Id == roleId);
 }

@@ -19,7 +19,7 @@ public static class AgentFlowValidator
     /// <param name="flow">The flow.</param>
     /// <param name="roleIds">The IDs of all roles of the team.</param>
     /// <returns>Everything which is wrong with it. Empty for a sound flow.</returns>
-    public static IReadOnlyList<AgentHarnessIssue> Validate(AgentFlow flow, IReadOnlyCollection<string> roleIds)
+    public static IReadOnlyList<AgentHarnessIssue> Validate(AgentFlow flow, IReadOnlyCollection<AgentRoleId> roleIds)
     {
         var issues = new List<AgentHarnessIssue>();
         issues.AddRange(CheckStations(flow, roleIds));
@@ -30,7 +30,7 @@ public static class AgentFlowValidator
         return issues;
     }
 
-    private static IEnumerable<AgentHarnessIssue> CheckStations(AgentFlow flow, IReadOnlyCollection<string> roleIds)
+    private static IEnumerable<AgentHarnessIssue> CheckStations(AgentFlow flow, IReadOnlyCollection<AgentRoleId> roleIds)
     {
         if (flow.Stations.Count(station => station.Kind is AgentFlowStationKind.TASK) is not 1)
             yield return new(AgentHarnessIssueKind.NOT_EXACTLY_ONE_TASK);
@@ -39,30 +39,30 @@ public static class AgentFlowValidator
             yield return new(AgentHarnessIssueKind.NO_RESULT);
 
         foreach (var stationId in DuplicatesOf(flow.Stations.Select(station => station.Id)))
-            yield return new(AgentHarnessIssueKind.DUPLICATE_STATION_ID, stationId);
+            yield return new(AgentHarnessIssueKind.DUPLICATE_STATION_ID, stationId.Value);
 
         foreach (var station in flow.Stations)
         {
-            if (!AgentHarnessIds.IsValid(station.Id))
-                yield return new(AgentHarnessIssueKind.INVALID_STATION_ID, station.Id);
+            if (!AgentTextIds.IsValid(station.Id.Value))
+                yield return new(AgentHarnessIssueKind.INVALID_STATION_ID, station.Id.Value);
 
             if (station.Kind is AgentFlowStationKind.UNKNOWN || !Enum.IsDefined(station.Kind))
-                yield return new(AgentHarnessIssueKind.UNKNOWN_STATION_KIND, station.Id);
+                yield return new(AgentHarnessIssueKind.UNKNOWN_STATION_KIND, station.Id.Value);
             else if (station.Kind is AgentFlowStationKind.ROLES && station.RoleIds.Count is 0)
-                yield return new(AgentHarnessIssueKind.STATION_WITHOUT_ROLE, station.Id);
+                yield return new(AgentHarnessIssueKind.STATION_WITHOUT_ROLE, station.Id.Value);
             else if (station.Kind is not AgentFlowStationKind.ROLES && (station.RoleIds.Count > 0 || station.IsRequired))
-                yield return new(AgentHarnessIssueKind.ROLE_AT_WRONG_STATION, station.Id);
+                yield return new(AgentHarnessIssueKind.ROLE_AT_WRONG_STATION, station.Id.Value);
         }
 
         var rolesInFlow = flow.Stations.SelectMany(station => station.RoleIds).ToList();
         foreach (var roleId in DuplicatesOf(rolesInFlow))
-            yield return new(AgentHarnessIssueKind.ROLE_AT_SEVERAL_STATIONS, roleId);
+            yield return new(AgentHarnessIssueKind.ROLE_AT_SEVERAL_STATIONS, roleId.Value);
 
-        foreach (var roleId in rolesInFlow.Except(roleIds, StringComparer.Ordinal))
-            yield return new(AgentHarnessIssueKind.UNKNOWN_ROLE, roleId);
+        foreach (var roleId in rolesInFlow.Except(roleIds))
+            yield return new(AgentHarnessIssueKind.UNKNOWN_ROLE, roleId.Value);
 
-        foreach (var roleId in roleIds.Except(rolesInFlow, StringComparer.Ordinal))
-            yield return new(AgentHarnessIssueKind.ROLE_WITHOUT_STATION, roleId);
+        foreach (var roleId in roleIds.Except(rolesInFlow))
+            yield return new(AgentHarnessIssueKind.ROLE_WITHOUT_STATION, roleId.Value);
     }
 
     private static IEnumerable<AgentHarnessIssue> CheckHandovers(AgentFlow flow)
@@ -107,7 +107,7 @@ public static class AgentFlowValidator
     {
         var next = flow.Handovers.Where(handover => handover.Kind is AgentFlowHandoverKind.NEXT).ToList();
         var delegations = flow.Handovers.Where(handover => handover.Kind is AgentFlowHandoverKind.DELEGATION).ToList();
-        var delegatedStationIds = delegations.Select(handover => handover.To).ToHashSet(StringComparer.Ordinal);
+        var delegatedStationIds = delegations.Select(handover => handover.To).ToHashSet();
 
         foreach (var station in flow.Stations)
         {
@@ -115,10 +115,10 @@ public static class AgentFlowValidator
             if (delegatedStationIds.Contains(station.Id))
             {
                 if (outcomes.Count > 0)
-                    yield return new(AgentHarnessIssueKind.DELEGATED_STATION_HANDS_ON, station.Id);
+                    yield return new(AgentHarnessIssueKind.DELEGATED_STATION_HANDS_ON, station.Id.Value);
             }
             else if (!IsClear(station, outcomes))
-                yield return new(AgentHarnessIssueKind.UNCLEAR_DECISION, station.Id);
+                yield return new(AgentHarnessIssueKind.UNCLEAR_DECISION, station.Id.Value);
         }
 
         //
@@ -126,39 +126,39 @@ public static class AgentFlowValidator
         // delegated it:
         //
         var task = flow.Stations.Single(station => station.Kind is AgentFlowStationKind.TASK);
-        var forward = next.Concat(delegations).ToLookup(handover => handover.From, handover => handover.To, StringComparer.Ordinal);
+        var forward = next.Concat(delegations).ToLookup(handover => handover.From, handover => handover.To);
         var reached = ReachedFrom([task.Id], forward);
 
         var results = flow.Stations.Where(station => station.Kind is AgentFlowStationKind.RESULT).Select(station => station.Id).ToList();
         var backward = next.Select(handover => KeyValuePair.Create(handover.To, handover.From))
             .Concat(delegations.Select(handover => KeyValuePair.Create(handover.From, handover.To)))
-            .ToLookup(way => way.Key, way => way.Value, StringComparer.Ordinal);
+            .ToLookup(way => way.Key, way => way.Value);
         var leadingToResult = ReachedFrom(results, backward);
 
         foreach (var station in flow.Stations)
         {
             if (!reached.Contains(station.Id))
-                yield return new(AgentHarnessIssueKind.UNREACHABLE_STATION, station.Id);
+                yield return new(AgentHarnessIssueKind.UNREACHABLE_STATION, station.Id.Value);
 
             if (!leadingToResult.Contains(station.Id))
-                yield return new(AgentHarnessIssueKind.DEAD_END, station.Id);
+                yield return new(AgentHarnessIssueKind.DEAD_END, station.Id.Value);
         }
 
         //
         // A circle ends when one of its handovers has a maximum, or when the user decides on the way. Whatever is left must
         // have none. Delegations form circles of their own, one station handing its work to the other and back:
         //
-        var userDecisions = flow.Stations.Where(station => station.Kind is AgentFlowStationKind.USER_DECISION).Select(station => station.Id).ToHashSet(StringComparer.Ordinal);
-        var endless = next.Where(handover => handover.MaximumTimes is null && !userDecisions.Contains(handover.From) && !userDecisions.Contains(handover.To)).ToLookup(handover => handover.From, handover => handover.To, StringComparer.Ordinal);
-        var delegating = delegations.ToLookup(handover => handover.From, handover => handover.To, StringComparer.Ordinal);
+        var userDecisions = flow.Stations.Where(station => station.Kind is AgentFlowStationKind.USER_DECISION).Select(station => station.Id).ToHashSet();
+        var endless = next.Where(handover => handover.MaximumTimes is null && !userDecisions.Contains(handover.From) && !userDecisions.Contains(handover.To)).ToLookup(handover => handover.From, handover => handover.To);
+        var delegating = delegations.ToLookup(handover => handover.From, handover => handover.To);
         foreach (var station in flow.Stations.Where(station => LeadsBackTo(station.Id, endless) || LeadsBackTo(station.Id, delegating)))
-            yield return new(AgentHarnessIssueKind.ENDLESS_CIRCLE, station.Id);
+            yield return new(AgentHarnessIssueKind.ENDLESS_CIRCLE, station.Id.Value);
 
         foreach (var station in flow.Stations.Where(station => station.IsRequired))
         {
-            var withoutIt = next.Where(handover => handover.To != station.Id).ToLookup(handover => handover.From, handover => handover.To, StringComparer.Ordinal);
+            var withoutIt = next.Where(handover => handover.To != station.Id).ToLookup(handover => handover.From, handover => handover.To);
             if (ReachedFrom([task.Id], withoutIt).Overlaps(results))
-                yield return new(AgentHarnessIssueKind.REQUIRED_STATION_AVOIDABLE, station.Id);
+                yield return new(AgentHarnessIssueKind.REQUIRED_STATION_AVOIDABLE, station.Id.Value);
         }
     }
 
@@ -174,12 +174,12 @@ public static class AgentFlowValidator
         _ => false,
     };
 
-    private static bool LeadsBackTo(string stationId, ILookup<string, string> ways) => ReachedFrom(ways[stationId], ways).Contains(stationId);
+    private static bool LeadsBackTo(AgentStationId stationId, ILookup<AgentStationId, AgentStationId> ways) => ReachedFrom(ways[stationId], ways).Contains(stationId);
 
-    private static HashSet<string> ReachedFrom(IEnumerable<string> startIds, ILookup<string, string> ways)
+    private static HashSet<AgentStationId> ReachedFrom(IEnumerable<AgentStationId> startIds, ILookup<AgentStationId, AgentStationId> ways)
     {
-        var reached = new HashSet<string>(StringComparer.Ordinal);
-        var waiting = new Queue<string>(startIds);
+        var reached = new HashSet<AgentStationId>();
+        var waiting = new Queue<AgentStationId>(startIds);
         while (waiting.TryDequeue(out var stationId))
         {
             if (!reached.Add(stationId))
@@ -192,9 +192,9 @@ public static class AgentFlowValidator
         return reached;
     }
 
-    private static AgentFlowStation? FindStation(AgentFlow flow, string stationId) => flow.Stations.FirstOrDefault(station => station.Id == stationId);
+    private static AgentFlowStation? FindStation(AgentFlow flow, AgentStationId stationId) => flow.Stations.FirstOrDefault(station => station.Id == stationId);
 
-    private static IEnumerable<string> DuplicatesOf(IEnumerable<string> ids) => ids.GroupBy(id => id, StringComparer.Ordinal).Where(group => group.Skip(1).Any()).Select(group => group.Key);
+    private static IEnumerable<T> DuplicatesOf<T>(IEnumerable<T> values) => values.GroupBy(value => value).Where(group => group.Skip(1).Any()).Select(group => group.Key);
 
     private static string NameOf(AgentFlowHandover handover) => $"'{handover.From}' to '{handover.To}'";
 }

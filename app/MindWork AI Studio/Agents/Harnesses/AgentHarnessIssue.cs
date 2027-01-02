@@ -14,10 +14,10 @@ public sealed record AgentHarnessIssue(AgentHarnessIssueKind Kind, string Subjec
     /// </summary>
     public string Description => this.Kind switch
     {
-        AgentHarnessIssueKind.INVALID_HARNESS_ID => $"The ID '{this.Subject}' is not valid. {AgentHarnessIds.RULE}",
+        AgentHarnessIssueKind.INVALID_HARNESS_ID => $"The ID '{this.Subject}' is not valid. {AgentTextIds.RULE}",
         AgentHarnessIssueKind.MISSING_NAME => "The team has no name or no description.",
         AgentHarnessIssueKind.NO_ROLE => "The team has no role.",
-        AgentHarnessIssueKind.INVALID_ROLE_ID => $"The ID '{this.Subject}' of a role is not valid. {AgentHarnessIds.RULE}",
+        AgentHarnessIssueKind.INVALID_ROLE_ID => $"The ID '{this.Subject}' of a role is not valid. {AgentTextIds.RULE}",
         AgentHarnessIssueKind.DUPLICATE_ROLE_ID => $"Several roles have the ID '{this.Subject}'.",
         AgentHarnessIssueKind.INCOMPLETE_ROLE => $"The role '{this.Subject}' has no name, no purpose, no description, or no system prompt.",
         AgentHarnessIssueKind.TOOL_NOT_FOR_AGENTS => $"No agent may have the tool '{this.Subject}'.",
@@ -30,7 +30,7 @@ public sealed record AgentHarnessIssue(AgentHarnessIssueKind Kind, string Subjec
 
         AgentHarnessIssueKind.NOT_EXACTLY_ONE_TASK => "The flow needs exactly one station for the task.",
         AgentHarnessIssueKind.NO_RESULT => "The flow needs a station for the result.",
-        AgentHarnessIssueKind.INVALID_STATION_ID => $"The ID '{this.Subject}' of a station is not valid. {AgentHarnessIds.RULE}",
+        AgentHarnessIssueKind.INVALID_STATION_ID => $"The ID '{this.Subject}' of a station is not valid. {AgentTextIds.RULE}",
         AgentHarnessIssueKind.DUPLICATE_STATION_ID => $"Several stations have the ID '{this.Subject}'.",
         AgentHarnessIssueKind.UNKNOWN_STATION_KIND => $"The station '{this.Subject}' has an unknown kind.",
         AgentHarnessIssueKind.STATION_WITHOUT_ROLE => $"No role works at the station '{this.Subject}'.",

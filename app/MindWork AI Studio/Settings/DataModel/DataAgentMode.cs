@@ -57,7 +57,7 @@ public sealed class DataAgentMode(Expression<Func<Data, DataAgentMode>>? configS
     /// <summary>
     /// The ID of the team a new task starts with.
     /// </summary>
-    public string DefaultHarnessId { get; set; } = ManagedConfiguration.Register(configSelection, n => n.DefaultHarnessId, AgentHarnessIds.BUSINESS_TEAM);
+    public string DefaultHarnessId { get; set; } = ManagedConfiguration.Register(configSelection, n => n.DefaultHarnessId, AgentHarnessId.BUSINESS_TEAM.Value);
 
     /// <summary>
     /// The minimum confidence level of every provider which works for a team, whatever role it plays.

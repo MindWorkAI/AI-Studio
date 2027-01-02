@@ -33,6 +33,9 @@ public sealed class AgentModeSettingsTests
     private const string FAST_PROVIDER_ID = "e2f4bebe-1a3a-4f98-bbb9-e40e0b9daa14";
     private const string STRONG_PROVIDER_ID = "0c0b8f5d-7e0c-4f0f-8d2f-6a4b1f3c9e77";
 
+    private static readonly AgentRoleId RESEARCH = new("research");
+    private static readonly AgentRoleId REVIEW = new("review");
+
     private RustService rustService = null!;
     private SettingsManager settingsManager = null!;
     private ServiceProvider serviceProvider = null!;
@@ -159,8 +162,8 @@ public sealed class AgentModeSettingsTests
         var resolver = new AgentRoleProviderResolver(this.settingsManager);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(resolver.Resolve("business_team", "research", STRONG_PROVIDER_ID).Id, Is.EqualTo(FAST_PROVIDER_ID));
-            Assert.That(resolver.Resolve("business_team", "review").Id, Is.EqualTo(STRONG_PROVIDER_ID), "The organization left the other roles to the user.");
+            Assert.That(resolver.Resolve(AgentHarnessId.BUSINESS_TEAM, RESEARCH, STRONG_PROVIDER_ID).Id, Is.EqualTo(FAST_PROVIDER_ID));
+            Assert.That(resolver.Resolve(AgentHarnessId.BUSINESS_TEAM, REVIEW).Id, Is.EqualTo(STRONG_PROVIDER_ID), "The organization left the other roles to the user.");
         }
     }
 
@@ -177,8 +180,8 @@ public sealed class AgentModeSettingsTests
         var resolver = new AgentRoleProviderResolver(this.settingsManager);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(resolver.Resolve("business_team", "research").Id, Is.EqualTo(STRONG_PROVIDER_ID));
-            Assert.That(resolver.Resolve("business_team", "review").Id, Is.EqualTo(FAST_PROVIDER_ID));
+            Assert.That(resolver.Resolve(AgentHarnessId.BUSINESS_TEAM, RESEARCH).Id, Is.EqualTo(STRONG_PROVIDER_ID));
+            Assert.That(resolver.Resolve(AgentHarnessId.BUSINESS_TEAM, REVIEW).Id, Is.EqualTo(FAST_PROVIDER_ID));
         }
     }
 
@@ -189,14 +192,14 @@ public sealed class AgentModeSettingsTests
         this.settingsManager.ConfigurationData.App.PreselectedProvider = STRONG_PROVIDER_ID;
         this.Settings.UserProviderByRole["business_team"] = FAST_PROVIDER_ID;
         var resolver = new AgentRoleProviderResolver(this.settingsManager);
-        var beforehand = resolver.Resolve("business_team", "review").Id;
+        var beforehand = resolver.Resolve(AgentHarnessId.BUSINESS_TEAM, REVIEW).Id;
         this.settingsManager.ConfigurationData.App.ProhibitedProviders.Add(LLMProviders.OPEN_AI);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(beforehand, Is.EqualTo(FAST_PROVIDER_ID));
-            Assert.That(resolver.Resolve("business_team", "review").Id, Is.EqualTo(STRONG_PROVIDER_ID));
-            Assert.That(resolver.Resolve("business_team", "review", "gone").Id, Is.EqualTo(STRONG_PROVIDER_ID));
+            Assert.That(resolver.Resolve(AgentHarnessId.BUSINESS_TEAM, REVIEW).Id, Is.EqualTo(STRONG_PROVIDER_ID));
+            Assert.That(resolver.Resolve(AgentHarnessId.BUSINESS_TEAM, REVIEW, "gone").Id, Is.EqualTo(STRONG_PROVIDER_ID));
         }
     }
 

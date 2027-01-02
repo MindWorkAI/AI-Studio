@@ -33,7 +33,7 @@ public sealed class SubmitPlanToolTests : ControlToolTestBase
             Assert.That(plan.Goal, Is.EqualTo($"A report. {FakeRuntime.REDACTION_MARKER}"));
             Assert.That(plan.ApprovedAt, Is.Null);
             Assert.That(plan.Steps.Select(step => step.Id), Is.EqualTo(new[] { 1, 2, 3 }));
-            Assert.That(plan.Steps.Select(step => step.RoleId), Is.EqualTo(new[] { "search", "compute", "review" }));
+            Assert.That(plan.Steps.Select(step => step.RoleId.Value), Is.EqualTo(new[] { "search", "compute", "review" }));
             Assert.That(plan.Steps.Select(step => step.IsSearchRequest), Is.EqualTo(new[] { true, false, false }));
             Assert.That(plan.Steps[0].Title, Is.EqualTo($"Look it up {FakeRuntime.REDACTION_MARKER}"));
             Assert.That(plan.Steps[0].Instructions, Is.EqualTo($"Find the price. {FakeRuntime.REDACTION_MARKER}"), "The user approves exactly what the other models get.");

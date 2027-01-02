@@ -212,14 +212,15 @@ public sealed class SubmitPlanTool(SettingsManager settingsManager, PromptInject
     /// <param name="run">The run.</param>
     private static void CheckReview(List<AgentPlanStep> steps, IAgentRun run)
     {
-        var reviewerIds = AgentModeArguments.IdsOf(run.GetReviewers());
-        if (reviewerIds.Length is 0)
+        var reviewers = run.GetReviewers();
+        if (reviewers.Count is 0)
             return;
 
-        var work = steps.SkipLast(reviewerIds.Length).ToList();
-        var end = steps.TakeLast(reviewerIds.Length).Select(step => step.RoleId).ToHashSet(StringComparer.Ordinal);
-        if (work.Count is 0 || !end.SetEquals(reviewerIds) || work.Any(step => reviewerIds.Contains(step.RoleId, StringComparer.Ordinal)))
-            throw new ArgumentException($"The plan must end with the work of {NamesOf(reviewerIds)}, one step for each, after at least one step of another role, and no earlier step may belong to them.");
+        var reviewerIds = reviewers.Select(role => role.Role.Id).ToHashSet();
+        var work = steps.SkipLast(reviewers.Count).ToList();
+        var end = steps.TakeLast(reviewers.Count).Select(step => step.RoleId);
+        if (work.Count is 0 || !reviewerIds.SetEquals(end) || work.Any(step => reviewerIds.Contains(step.RoleId)))
+            throw new ArgumentException($"The plan must end with the work of {NamesOf(AgentModeArguments.IdsOf(reviewers))}, one step for each, after at least one step of another role, and no earlier step may belong to them.");
     }
 
     private static string NamesOf(IEnumerable<string> roleIds) => string.Join(" and ", roleIds.Select(roleId => $"`{roleId}`"));

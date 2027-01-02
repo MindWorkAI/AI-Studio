@@ -61,7 +61,7 @@ public sealed class AgentTeamReadiness
     {
         var roles = definition.Roles.Select(role => RoleOf(role, areToolsEnabled, availableToolIds)).ToList();
         var missingRoles = roles.Where(role => !role.CanWork).Select(role => role.Role).ToList();
-        var flow = definition.Flow.Without(missingRoles.Select(role => role.Id).ToHashSet(StringComparer.Ordinal));
+        var flow = definition.Flow.Without(missingRoles.Select(role => role.Id).ToHashSet());
         return new(definition, roles, flow, BlockReasonOf(definition, areToolsEnabled, missingRoles, flow));
     }
 

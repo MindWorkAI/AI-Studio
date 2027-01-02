@@ -11,22 +11,27 @@ internal static class TestTeams
     internal const string TASK = "task";
     internal const string RESULT = "result";
 
-    internal static AgentFlowStation Task() => new() { Id = TASK, Kind = AgentFlowStationKind.TASK, Name = "Task" };
+    /// <summary>
+    /// The ID of every team made here.
+    /// </summary>
+    internal static readonly AgentHarnessId TEST_TEAM = new("test_team");
 
-    internal static AgentFlowStation Result(string id = RESULT) => new() { Id = id, Kind = AgentFlowStationKind.RESULT, Name = "Result" };
+    internal static AgentFlowStation Task() => new() { Id = new(TASK), Kind = AgentFlowStationKind.TASK, Name = "Task" };
 
-    internal static AgentFlowStation Decision(string id) => new() { Id = id, Kind = AgentFlowStationKind.USER_DECISION, Name = id };
+    internal static AgentFlowStation Result(string id = RESULT) => new() { Id = new(id), Kind = AgentFlowStationKind.RESULT, Name = "Result" };
+
+    internal static AgentFlowStation Decision(string id) => new() { Id = new(id), Kind = AgentFlowStationKind.USER_DECISION, Name = id };
 
     /// <summary>
     /// A station of roles; without any, the one role with the ID of the station works there.
     /// </summary>
-    internal static AgentFlowStation Station(string id, params string[] roleIds) => new() { Id = id, Kind = AgentFlowStationKind.ROLES, Name = id, RoleIds = roleIds.Length is 0 ? [id] : [..roleIds] };
+    internal static AgentFlowStation Station(string id, params string[] roleIds) => new() { Id = new(id), Kind = AgentFlowStationKind.ROLES, Name = id, RoleIds = roleIds.Length is 0 ? [new(id)] : [..roleIds.Select(roleId => new AgentRoleId(roleId))] };
 
-    internal static AgentFlowStation Required(string id) => new() { Id = id, Kind = AgentFlowStationKind.ROLES, Name = id, RoleIds = [id], IsRequired = true };
+    internal static AgentFlowStation Required(string id) => new() { Id = new(id), Kind = AgentFlowStationKind.ROLES, Name = id, RoleIds = [new(id)], IsRequired = true };
 
-    internal static AgentFlowHandover Next(string from, string to, AgentFlowOutcome outcome = AgentFlowOutcome.DONE, int? maximumTimes = null) => new() { From = from, To = to, Kind = AgentFlowHandoverKind.NEXT, Outcome = outcome, MaximumTimes = maximumTimes };
+    internal static AgentFlowHandover Next(string from, string to, AgentFlowOutcome outcome = AgentFlowOutcome.DONE, int? maximumTimes = null) => new() { From = new(from), To = new(to), Kind = AgentFlowHandoverKind.NEXT, Outcome = outcome, MaximumTimes = maximumTimes };
 
-    internal static AgentFlowHandover Delegation(string from, string to) => new() { From = from, To = to, Kind = AgentFlowHandoverKind.DELEGATION };
+    internal static AgentFlowHandover Delegation(string from, string to) => new() { From = new(from), To = new(to), Kind = AgentFlowHandoverKind.DELEGATION };
 
     /// <summary>
     /// A flow of every kind of station and handover: a plan which the user approves, work side by side, and a review.
@@ -52,7 +57,7 @@ internal static class TestTeams
     /// </summary>
     internal static AgentRoleDefinition Role(string id, IReadOnlyList<string>? toolIds = null, IReadOnlyList<string>? requiresAnyOf = null, params string[] controlToolIds) => new()
     {
-        Id = id,
+        Id = new(id),
         Name = $"Name of {id}",
         Description = "What it does.",
         Icon = "icon",
@@ -76,7 +81,7 @@ internal static class TestTeams
 
     internal static AgentHarnessDefinition Team(AgentFlow flow, params AgentRoleDefinition[] roles) => new()
     {
-        Id = "test_team",
+        Id = TEST_TEAM,
         Name = "Test team",
         Description = "A team for tests.",
         Icon = "icon",

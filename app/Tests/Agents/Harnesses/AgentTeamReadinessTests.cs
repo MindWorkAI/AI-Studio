@@ -35,8 +35,8 @@ public sealed class AgentTeamReadinessTests : ToolRegistryTestBase
         {
             Assert.That(readiness.CanWork, Is.True, "The team works without it.");
             Assert.That(RoleOf(readiness, "compute").CanWork, Is.False);
-            Assert.That(readiness.Flow.FindStationOfRole("compute"), Is.Null);
-            Assert.That(readiness.Definition.Flow.FindStationOfRole("compute"), Is.Not.Null);
+            Assert.That(readiness.Flow.FindStationOfRole(new("compute")), Is.Null);
+            Assert.That(readiness.Definition.Flow.FindStationOfRole(new("compute")), Is.Not.Null);
         }
     }
 
@@ -91,5 +91,5 @@ public sealed class AgentTeamReadinessTests : ToolRegistryTestBase
         }
     }
 
-    private static AgentRoleReadiness RoleOf(AgentTeamReadiness readiness, string roleId) => readiness.Roles.Single(role => role.Role.Id == roleId);
+    private static AgentRoleReadiness RoleOf(AgentTeamReadiness readiness, string roleId) => readiness.Roles.Single(role => role.Role.Id.Value == roleId);
 }

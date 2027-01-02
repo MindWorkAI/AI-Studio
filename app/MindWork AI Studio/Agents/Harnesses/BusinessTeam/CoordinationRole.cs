@@ -11,7 +11,7 @@ namespace AIStudio.Agents.Harnesses.BusinessTeam;
 /// </remarks>
 internal static class CoordinationRole
 {
-    public const string ID = "coordination";
+    public static readonly AgentRoleId ID = new("coordination");
 
     private const string PROMPT =
         $"""

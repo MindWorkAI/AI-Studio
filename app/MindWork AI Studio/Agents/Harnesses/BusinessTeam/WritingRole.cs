@@ -8,7 +8,7 @@ namespace AIStudio.Agents.Harnesses.BusinessTeam;
 /// </summary>
 internal static class WritingRole
 {
-    public const string ID = "writing";
+    public static readonly AgentRoleId ID = new("writing");
 
     private const string PROMPT =
         """

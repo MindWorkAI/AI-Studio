@@ -157,23 +157,23 @@ public sealed class AgentSessionFormatTests
     {
         Name = "Messe in Köln",
         Task = "Vergleiche die Anbieter.\nDanke! 日本",
-        HarnessId = "small_team",
+        HarnessId = new("small_team"),
         HarnessName = "Kleines Team",
         Flow = new()
         {
             Stations =
             [
-                new() { Id = "task", Kind = AgentFlowStationKind.TASK, Name = "Auftrag" },
-                new() { Id = "research", Kind = AgentFlowStationKind.ROLES, Name = "Recherche", RoleIds = ["research"] },
-                new() { Id = "review", Kind = AgentFlowStationKind.ROLES, Name = "Prüfung", RoleIds = ["review"], IsRequired = true },
-                new() { Id = "result", Kind = AgentFlowStationKind.RESULT, Name = "Ergebnis" },
+                new() { Id = new("task"), Kind = AgentFlowStationKind.TASK, Name = "Auftrag" },
+                new() { Id = new("research"), Kind = AgentFlowStationKind.ROLES, Name = "Recherche", RoleIds = [new("research")] },
+                new() { Id = new("review"), Kind = AgentFlowStationKind.ROLES, Name = "Prüfung", RoleIds = [new("review")], IsRequired = true },
+                new() { Id = new("result"), Kind = AgentFlowStationKind.RESULT, Name = "Ergebnis" },
             ],
             Handovers =
             [
-                new() { From = "task", To = "research", Kind = AgentFlowHandoverKind.NEXT },
-                new() { From = "research", To = "review", Kind = AgentFlowHandoverKind.NEXT },
-                new() { From = "review", To = "research", Kind = AgentFlowHandoverKind.NEXT, Outcome = AgentFlowOutcome.NEEDS_CHANGES, Label = "Nachbessern", MaximumTimes = 2 },
-                new() { From = "review", To = "result", Kind = AgentFlowHandoverKind.NEXT, Outcome = AgentFlowOutcome.APPROVED, Label = "In Ordnung" },
+                new() { From = new("task"), To = new("research"), Kind = AgentFlowHandoverKind.NEXT },
+                new() { From = new("research"), To = new("review"), Kind = AgentFlowHandoverKind.NEXT },
+                new() { From = new("review"), To = new("research"), Kind = AgentFlowHandoverKind.NEXT, Outcome = AgentFlowOutcome.NEEDS_CHANGES, Label = "Nachbessern", MaximumTimes = 2 },
+                new() { From = new("review"), To = new("result"), Kind = AgentFlowHandoverKind.NEXT, Outcome = AgentFlowOutcome.APPROVED, Label = "In Ordnung" },
             ],
         },
         Status = AgentSessionStatus.WAITING_FOR_APPROVAL,
@@ -184,11 +184,11 @@ public sealed class AgentSessionFormatTests
             Goal = "Ein Vergleich",
             Steps =
             [
-                new() { Id = 1, Title = "Suchen", RoleId = "research", Instructions = "Suche nach Messebauern.", IsSearchRequest = true, Status = AgentPlanStepStatus.DONE },
-                new() { Id = 2, Title = "Prüfen", RoleId = "review", Instructions = "Prüfe den Vergleich.", DependsOn = [1] },
+                new() { Id = 1, Title = "Suchen", RoleId = new("research"), Instructions = "Suche nach Messebauern.", IsSearchRequest = true, Status = AgentPlanStepStatus.DONE },
+                new() { Id = 2, Title = "Prüfen", RoleId = new("review"), Instructions = "Prüfe den Vergleich.", DependsOn = [1] },
             ],
         },
-        ProviderIdByRole = { ["research"] = "f0f3cf4b-9a5c-4b5f-8e35-b0f3b2a5b0a1" },
+        ProviderIdByRole = { [new("research")] = "f0f3cf4b-9a5c-4b5f-8e35-b0f3b2a5b0a1" },
         Budget = new() { Level = AgentBudgetLevel.MEDIUM, MaximumTokens = 6_000_000, MaximumActiveMinutes = 180, MaximumSubAgents = 24 },
         Restrictions = new(ConfidenceLevel.MEDIUM, DataSourceSecurity.SELF_HOSTED, new(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT, OutboundDataOrigin.NONE, string.Empty), []),
         Folders = [new() { Path = "/samples", Access = ChatFolderAccess.READ }],

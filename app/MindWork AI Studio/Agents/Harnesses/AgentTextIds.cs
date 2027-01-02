@@ -1,19 +1,13 @@
 namespace AIStudio.Agents.Harnesses;
 
 /// <summary>
-/// The IDs of agent teams, their roles, and the stations of their flows, such as business_team.
+/// What the IDs of agent teams, their roles, and the stations of their flows have to look like, see IAgentTextId.
 /// </summary>
 /// <remarks>
-/// They end up in stored sessions, in the settings of organizations, where a dot parts the ID of a team from the one of a
-/// role, and as roles in the calls of a model.
+/// A dot parts the ID of a team from the one of a role in the settings of organizations, so no ID may have one.
 /// </remarks>
-public static class AgentHarnessIds
+public static class AgentTextIds
 {
-    /// <summary>
-    /// The team for office work, which comes with the app and is the default.
-    /// </summary>
-    public const string BUSINESS_TEAM = "business_team";
-
     /// <summary>
     /// What an ID has to look like, for the log.
     /// </summary>

@@ -48,7 +48,7 @@ internal sealed class TestAgentRun(params string[] controlToolIds) : IAgentRun
     public AgentSessionKey SessionKey { get; init; }
 
     /// <inheritdoc />
-    public AgentRoleDefinition Role => this.Team.Definition.Roles.Single(role => role.Id == this.RoleId);
+    public AgentRoleDefinition Role => this.Team.Definition.Roles.Single(role => role.Id.Value == this.RoleId);
 
     /// <inheritdoc />
     public IReadOnlyList<AgentRoleReadiness> TeamRoles => [..this.Team.Roles.Where(role => role.CanWork)];

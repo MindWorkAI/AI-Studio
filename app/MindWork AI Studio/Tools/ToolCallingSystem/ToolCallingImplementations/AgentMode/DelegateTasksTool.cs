@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using AIStudio.Agents.Harnesses;
 using AIStudio.Agents.Runtime;
 using AIStudio.Agents.Sessions;
 using AIStudio.Chat;
@@ -146,7 +147,7 @@ public sealed class DelegateTasksTool(SettingsManager settingsManager, AgentMate
             var report = new JsonObject
             {
                 [AgentModeArguments.STEP_ID_ARGUMENT] = result.Delegation.StepId,
-                [AgentModeArguments.ROLE_ARGUMENT] = result.Delegation.RoleId,
+                [AgentModeArguments.ROLE_ARGUMENT] = result.Delegation.RoleId.Value,
                 [TITLE_PROPERTY] = result.Delegation.Title,
                 ["outcome"] = result.Outcome.ArgumentName,
             };
@@ -167,7 +168,7 @@ public sealed class DelegateTasksTool(SettingsManager settingsManager, AgentMate
                 continue;
             }
 
-            var roleName = run.TeamRoles.FirstOrDefault(role => role.Role.Id == result.Delegation.RoleId)?.Role.Name ?? result.Delegation.RoleId;
+            var roleName = run.TeamRoles.FirstOrDefault(role => role.Role.Id == result.Delegation.RoleId)?.Role.Name ?? result.Delegation.RoleId.Value;
             var source = PromptInjectionSource.ModelAnswer(roleName);
             var filtered = await guardService.SanitizeAsync([new(material.Summary, source), new(page.Text, source)], context.PromptInjectionScope);
             var shownText = filtered[1].Shorten(shownLength);
@@ -242,7 +243,7 @@ public sealed class DelegateTasksTool(SettingsManager settingsManager, AgentMate
         if (step.IsSearchRequest && isTextOfThePlan && !isSearchRequest)
             throw new ArgumentException($"The plan marks step {step.Id} as a search request, but '{IS_SEARCH_REQUEST_PROPERTY}' is false.");
 
-        if (isSearchRequest && !GetSearchers(run).Contains(roleId, StringComparer.Ordinal))
+        if (isSearchRequest && !GetSearchers(run).Contains(roleId))
             throw new ArgumentException($"'{IS_SEARCH_REQUEST_PROPERTY}' is true, but the role '{roleId}' cannot search outside AI Studio for others.");
 
         if (isSearchRequest && materialIds.Count > 0)
@@ -258,5 +259,5 @@ public sealed class DelegateTasksTool(SettingsManager settingsManager, AgentMate
     /// <summary>
     /// The IDs of the roles which take work from the run and can search outside AI Studio.
     /// </summary>
-    private static string[] GetSearchers(IAgentRun run) => [..AgentModeArguments.IdsOf(run.GetSearchers()).Intersect(AgentModeArguments.IdsOf(run.GetRolesToDelegateTo()), StringComparer.Ordinal)];
+    private static AgentRoleId[] GetSearchers(IAgentRun run) => [..run.GetSearchers().Select(role => role.Role.Id).Intersect(run.GetRolesToDelegateTo().Select(role => role.Role.Id))];
 }

@@ -1,3 +1,5 @@
+using AIStudio.Agents.Harnesses;
+
 namespace AIStudio.Agents.Sessions;
 
 /// <summary>
@@ -18,7 +20,7 @@ public sealed class AgentPlanStep
     /// <summary>
     /// The ID of the role which does the step.
     /// </summary>
-    public string RoleId { get; set; } = string.Empty;
+    public AgentRoleId RoleId { get; set; }
 
     /// <summary>
     /// What the role has to do. For a search request, this is the exact text the role gets, which the user approved.

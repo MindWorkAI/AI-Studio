@@ -8,7 +8,7 @@ public sealed class AgentFlowStation
     /// <summary>
     /// The ID of the station within its flow, e.g., plan_approval.
     /// </summary>
-    public string Id { get; set; } = string.Empty;
+    public AgentStationId Id { get; set; }
 
     /// <summary>
     /// What happens there.
@@ -23,7 +23,7 @@ public sealed class AgentFlowStation
     /// <summary>
     /// The IDs of the roles which work there. Empty for every station where no role works.
     /// </summary>
-    public List<string> RoleIds { get; set; } = [];
+    public List<AgentRoleId> RoleIds { get; set; } = [];
 
     /// <summary>
     /// Whether there is no regular result without this station, e.g., without the review.
