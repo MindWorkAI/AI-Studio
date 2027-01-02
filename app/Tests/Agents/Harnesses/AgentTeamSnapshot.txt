@@ -5,7 +5,7 @@ purpose: Finds out what a task takes, and makes the plan.
 rights: READS_PRIVATE_CONTENT
 limits: 30 tool calls, 600,000 characters of results, 600,000 tokens
 control tools: submit_plan, ask_user, read_material
-works only with one of: 
+works only with one of: no tool needed
 tools:
 - search_confluence: READS_PRIVATE_CONTENT
 - semantic_search: READS_PRIVATE_CONTENT
@@ -23,8 +23,8 @@ purpose: Hands out the steps of the plan, and puts the results together.
 rights: NONE
 limits: 150 tool calls, 1,500,000 characters of results, any number of tokens
 control tools: delegate_tasks, update_plan_step, submit_report, read_material, list_materials
-works only with one of: 
-tools:
+works only with one of: no tool needed
+tools: none
 
 ## research
 purpose: Finds things out and reports what the sources say, wherever it has access: on the web, in scientific papers, in the wiki, in data sources, and in files.
@@ -71,7 +71,7 @@ purpose: Compares, interprets, and judges what others found or what documents sa
 rights: READS_PRIVATE_CONTENT
 limits: 30 tool calls, 800,000 characters of results, 600,000 tokens
 control tools: submit_report, read_material, list_materials
-works only with one of: 
+works only with one of: no tool needed
 tools:
 - semantic_search: READS_PRIVATE_CONTENT
 - find_files: READS_PRIVATE_CONTENT
@@ -101,7 +101,7 @@ purpose: Writes the text, the document, or the table which the user gets, from t
 rights: READS_PRIVATE_CONTENT, CREATES_FILES
 limits: 30 tool calls, 600,000 characters of results, 800,000 tokens
 control tools: submit_report, read_material, list_materials
-works only with one of: 
+works only with one of: no tool needed
 tools:
 - write_file: CREATES_FILES
 - create_document: CREATES_FILES
@@ -117,7 +117,7 @@ purpose: Checks the finished result against the task and its sources, and approv
 rights: READS_PRIVATE_CONTENT, SEARCHES_THE_WEB
 limits: 30 tool calls, 600,000 characters of results, 600,000 tokens
 control tools: submit_report, read_material, list_materials
-works only with one of: 
+works only with one of: no tool needed
 tools:
 - read_web_page: SEARCHES_THE_WEB
 - search_confluence: READS_PRIVATE_CONTENT

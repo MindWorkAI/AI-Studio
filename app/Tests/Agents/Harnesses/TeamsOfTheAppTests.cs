@@ -161,8 +161,8 @@ public sealed class TeamsOfTheAppTests
                 text.AppendLineLF($"rights: {AgentToolCatalog.RightsOf(role.ToolIds)}");
                 text.AppendLineLF($"limits: {Shown(role.Limits.MaximumToolCalls)} tool calls, {Shown(role.Limits.MaximumToolResultCharacters)} characters of results, {(role.Limits.MaximumTokens is { } tokens ? Shown(tokens) : "any number of")} tokens");
                 text.AppendLineLF($"control tools: {string.Join(", ", role.ControlToolIds)}");
-                text.AppendLineLF($"works only with one of: {string.Join(", ", role.RequiresAnyOf)}");
-                text.AppendLineLF("tools:");
+                text.AppendLineLF($"works only with one of: {(role.RequiresAnyOf.Count > 0 ? string.Join(", ", role.RequiresAnyOf) : "no tool needed")}");
+                text.AppendLineLF(role.ToolIds.Count > 0 ? "tools:" : "tools: none");
                 foreach (var toolId in role.ToolIds)
                     text.AppendLineLF($"- {toolId}: {AgentToolCatalog.RightsOf([toolId])}");
             }
