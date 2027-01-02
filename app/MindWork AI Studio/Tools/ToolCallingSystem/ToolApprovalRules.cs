@@ -21,7 +21,8 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// anything out, see IToolImplementation.IsCallExemptFromApproval, as Read Web Page does for an
 /// address the model was given. A tool which must ask whatever the settings say states so in
 /// IToolImplementation.ApprovalRequirement, which comes before everything else, and may raise a
-/// single call beyond that, see IToolImplementation.GetCallApprovalRequirementAsync.<br/><br/>
+/// single call beyond that, see IToolImplementation.GetCallApprovalRequirementAsync. No setting
+/// asks about a tool which only a harness offers, see ToolApprovalPolicy.HarnessToolIds.<br/><br/>
 /// The loop asks the user, see ToolCallingLoopContext.ApproveToolCallAsync. Where nobody could
 /// answer, such as in a request an assistant runs out of sight, a call runs only when the user
 /// allowed its collection beforehand, see ChatThread.ApprovedToolCollectionIds. An allowance for
@@ -79,7 +80,7 @@ public static class ToolApprovalRules
     /// <param name="arguments">The arguments the model passed.</param>
     /// <param name="chatThread">The chat the call belongs to.</param>
     /// <returns>True when the user has to confirm the call.</returns>
-    public static bool RequiresApproval(ToolApprovalPolicy policy, string toolId, IToolImplementation implementation, JsonElement arguments, ChatThread chatThread) => AsksInEveryMode(implementation) || policy.Mode switch
+    public static bool RequiresApproval(ToolApprovalPolicy policy, string toolId, IToolImplementation implementation, JsonElement arguments, ChatThread chatThread) => AsksInEveryMode(implementation) || !policy.HarnessToolIds.Contains(toolId) && policy.Mode switch
     {
         ToolApprovalMode.ASK_FOR_EVERY_TOOL => true,
         ToolApprovalMode.NEVER_ASK => false,
@@ -97,7 +98,7 @@ public static class ToolApprovalRules
     /// <param name="toolId">The ID of the tool.</param>
     /// <param name="implementation">The tool.</param>
     /// <returns>True when a call of the tool may have to be confirmed.</returns>
-    public static bool MayRequireApproval(ToolApprovalPolicy policy, string toolId, IToolImplementation implementation) => AsksInEveryMode(implementation) || policy.Mode switch
+    public static bool MayRequireApproval(ToolApprovalPolicy policy, string toolId, IToolImplementation implementation) => AsksInEveryMode(implementation) || !policy.HarnessToolIds.Contains(toolId) && policy.Mode switch
     {
         ToolApprovalMode.ASK_FOR_EVERY_TOOL => true,
         ToolApprovalMode.NEVER_ASK => false,

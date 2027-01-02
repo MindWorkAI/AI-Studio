@@ -39,6 +39,16 @@ public sealed record ToolApprovalPolicy(ToolApprovalMode Mode, bool MayApproveFo
     public IReadOnlyDictionary<string, ToolApprovalNeed> NeedByCollectionId { get; init; } = FrozenDictionary<string, ToolApprovalNeed>.Empty;
 
     /// <summary>
+    /// The tools which only a harness offers, see ToolActivation.HARNESS, and about which no setting asks.
+    /// </summary>
+    /// <remarks>
+    /// Nobody sees the run of an agent, so nobody could confirm its calls. In the mode which asks for every tool, it could
+    /// then neither hand in a report nor end. Empty unless the caller says otherwise, so that a context which forgets the
+    /// settings asks for every tool alike.
+    /// </remarks>
+    public IReadOnlySet<string> HarnessToolIds { get; init; } = FrozenSet<string>.Empty;
+
+    /// <summary>
     /// Reads the policy from the settings of the user and of the organization.
     /// </summary>
     /// <remarks>
@@ -49,7 +59,7 @@ public sealed record ToolApprovalPolicy(ToolApprovalMode Mode, bool MayApproveFo
     /// <param name="settingsManager">The settings.</param>
     /// <param name="toolRegistry">The registry which knows the collections of the tools; null where there is none, so that every tool forms a collection of its own and follows its default.</param>
     /// <returns>The policy for one request.</returns>
-    public static ToolApprovalPolicy From(SettingsManager settingsManager, ToolRegistry? toolRegistry) => toolRegistry?.GetApprovalPolicy() ?? Create(settingsManager, DEFAULT.GetCollectionId, DEFAULT.NeedByCollectionId);
+    public static ToolApprovalPolicy From(SettingsManager settingsManager, ToolRegistry? toolRegistry) => toolRegistry?.GetApprovalPolicy() ?? Create(settingsManager, DEFAULT.GetCollectionId, DEFAULT.NeedByCollectionId, DEFAULT.HarnessToolIds);
 
     /// <summary>
     /// Reads the policy from the settings, with the collections and their decided needs as the caller found them.
@@ -57,9 +67,11 @@ public sealed record ToolApprovalPolicy(ToolApprovalMode Mode, bool MayApproveFo
     /// <param name="settingsManager">The settings.</param>
     /// <param name="getCollectionId">Finds the collection of a tool.</param>
     /// <param name="needByCollectionId">Whether the collections require confirmation, for those whose need somebody decided.</param>
+    /// <param name="harnessToolIds">The tools which only a harness offers.</param>
     /// <returns>The policy for one request.</returns>
-    internal static ToolApprovalPolicy Create(SettingsManager settingsManager, Func<string, string> getCollectionId, IReadOnlyDictionary<string, ToolApprovalNeed> needByCollectionId) => new(settingsManager.ConfigurationData.Tools.ToolApprovalMode, settingsManager.ConfigurationData.Tools.AllowApprovingToolsForWholeChat, getCollectionId)
+    internal static ToolApprovalPolicy Create(SettingsManager settingsManager, Func<string, string> getCollectionId, IReadOnlyDictionary<string, ToolApprovalNeed> needByCollectionId, IReadOnlySet<string> harnessToolIds) => new(settingsManager.ConfigurationData.Tools.ToolApprovalMode, settingsManager.ConfigurationData.Tools.AllowApprovingToolsForWholeChat, getCollectionId)
     {
         NeedByCollectionId = needByCollectionId,
+        HarnessToolIds = harnessToolIds,
     };
 }

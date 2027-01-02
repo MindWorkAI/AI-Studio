@@ -696,7 +696,7 @@ public sealed class ToolRegistry
     /// <returns>The policy for one request.</returns>
     public ToolApprovalPolicy GetApprovalPolicy() => this.GetApprovalPolicy(this.currentSnapshot);
 
-    private ToolApprovalPolicy GetApprovalPolicy(ToolRegistrySnapshot snapshot) => ToolApprovalPolicy.Create(this.settingsManager, snapshot.GetCollectionId, this.GetDecidedApprovalNeeds(snapshot));
+    private ToolApprovalPolicy GetApprovalPolicy(ToolRegistrySnapshot snapshot) => ToolApprovalPolicy.Create(this.settingsManager, snapshot.GetCollectionId, this.GetDecidedApprovalNeeds(snapshot), snapshot.HarnessToolIds);
 
     private IReadOnlyDictionary<string, ToolApprovalNeed> GetDecidedApprovalNeeds(ToolRegistrySnapshot snapshot)
     {
