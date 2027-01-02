@@ -287,6 +287,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         enabledPreviewFeatures.Add(PreviewFeatures.PRE_RAG_2024);
         enabledPreviewFeatures.Add(PreviewFeatures.PRE_MAILBOXES_2026);
         enabledPreviewFeatures.Add(PreviewFeatures.PRE_SCIENTIFIC_LITERATURE_2027);
+        enabledPreviewFeatures.Add(PreviewFeatures.PRE_AGENT_MODE_2027);
 
         //
         // The runtime of the test answers every question about a secret with "not found", as for

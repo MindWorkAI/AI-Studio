@@ -50,6 +50,11 @@ internal sealed class ToolRegistrySnapshot(FrozenDictionary<string, ToolDefiniti
     public FrozenDictionary<string, RegisteredCollection> CollectionsById => collectionsById;
 
     /// <summary>
+    /// The IDs of the tools which only a harness offers, see ToolActivation.HARNESS.
+    /// </summary>
+    public FrozenSet<string> HarnessToolIds { get; } = definitionsById.Values.Where(definition => definition.Activation is ToolActivation.HARNESS).Select(definition => definition.Id).ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>
     /// The definition of a tool, or null when this state does not know the tool.
     /// </summary>
     public ToolDefinition? GetDefinition(string toolId) => this.DefinitionsById.GetValueOrDefault(toolId);

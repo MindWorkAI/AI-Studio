@@ -3003,6 +3003,91 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataImageDescription.PreselectedProvider.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataImageDescription.MinimumProviderConfidence.AllowUserOverride"] = true
 
+-- Configure the agent team: several AI agents which work on a larger task together. They plan it,
+-- wait until the user approved the plan, do the work, and check the result.
+-- The agent team is part of a preview feature: enable PRE_AGENT_MODE_2027 through
+-- DataApp.EnabledPreviewFeatures, see above. These settings do nothing without it.
+-- Which tools the agents may use follows the settings of DataTools: a tool you disable there is
+-- disabled for them as well, and without any tools, no agent team can work.
+--
+-- Configure the team a new task starts with. Team IDs include: business_team, the default, for
+-- office work. With an ID which AI Studio does not know, a task starts with the default.
+-- CONFIG["SETTINGS"]["DataAgentMode.DefaultHarnessId"] = "business_team"
+--
+-- Configure the minimum confidence of every provider which works for a team.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataAgentMode.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the providers of a team or of single roles. A key is the ID of a team, which stands for
+-- all of its roles, or the ID of a team and the ID of a role with a dot in between. The entry of a
+-- role wins over the one of its team. Each value must be one of the provider IDs defined in
+-- CONFIG["LLM_PROVIDERS"]. Without an entry, the app-wide default works for the role, as it does
+-- when the provider you chose is prohibited or below the minimum confidence.
+-- Roles of business_team: planning, coordination, research, calculation, analysis, processing,
+-- writing, review
+-- You decide only what you name: users choose the providers of the other roles themselves. Without
+-- AllowUserOverride, users cannot change the entries you name.
+-- CONFIG["SETTINGS"]["DataAgentMode.ProviderByRole"] = {
+--     ["business_team"] = "00000000-0000-0000-0000-000000000000",
+--     ["business_team.research"] = "00000000-0000-0000-0000-000000000001"
+-- }
+--
+-- Configure how much a team may use for a new task, unless the user chooses something else:
+--   SMALL   2 million tokens, 1 hour, and 8 delegated runs. This is the default.
+--   MEDIUM  6 million tokens, 3 hours, and 24 delegated runs.
+--   LARGE   20 million tokens, 10 hours, and 80 delegated runs.
+-- The whole context of every request counts as tokens. These numbers may change with a new version.
+-- CONFIG["SETTINGS"]["DataAgentMode.BudgetLevel"] = "SMALL"
+--
+-- Configure what a team may use for a task at most, whatever level or numbers the user chooses.
+-- The tokens must be between 100000 and 1000000000, the minutes between 10 and 10080, and the
+-- delegated runs between 1 and 1000. The time a team waits does not count as minutes, e.g., for the
+-- user or for an overloaded provider. The defaults are 50000000 tokens, 1440 minutes, and 200 runs.
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumTokensPerSession"] = 50000000
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumActiveMinutesPerSession"] = 1440
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumSubAgentsPerSession"] = 200
+--
+-- Configure how many agents of a team work at the same time, between 1 and 10. The default is 3.
+-- Each of them sends requests to its provider. A lower number spares a server which many users share.
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumParallelRuns"] = 3
+--
+-- Configure a pause between two requests of an agent. AI Studio waits for a random number of seconds
+-- between the lower and the upper bound, both included. This spares a server which many users share.
+-- Both values must be between 0 and 300 seconds. The default is 0 for both, i.e., no pause. You may
+-- set one bound or both. A bound you set wins, and AI Studio adjusts the other one to it. Should the
+-- upper bound be below the lower bound, the lower bound wins.
+-- CONFIG["SETTINGS"]["DataAgentMode.MinimumPauseBetweenStepsSeconds"] = 5
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumPauseBetweenStepsSeconds"] = 20
+--
+-- Configure how many minutes a team waits for an overloaded provider before the task stops and asks
+-- the user what to do, between 0 and 1440. Every answer of the provider starts the time anew. The
+-- default is 240. With 0, the task stops right away.
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumProviderWaitMinutes"] = 240
+--
+-- Configure whether a team may ask for searches of the web beyond those of its approved plan. The
+-- user confirms each of them, and sees its exact text. The default is true. When set to false, a
+-- team searches only for what its plan says.
+-- CONFIG["SETTINGS"]["DataAgentMode.AllowAdditionalSearchRequests"] = false
+--
+-- Configure whether the pages of the agent team always show their further settings, such as the
+-- provider of each role, instead of keeping them folded. The default is false.
+-- CONFIG["SETTINGS"]["DataAgentMode.AlwaysShowMoreSettings"] = true
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataAgentMode.DefaultHarnessId.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.MinimumProviderConfidence.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.ProviderByRole.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.BudgetLevel.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumTokensPerSession.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumActiveMinutesPerSession.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumSubAgentsPerSession.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumParallelRuns.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.MinimumPauseBetweenStepsSeconds.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumPauseBetweenStepsSeconds.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.MaximumProviderWaitMinutes.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.AllowAdditionalSearchRequests.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAgentMode.AlwaysShowMoreSettings.AllowUserOverride"] = true
+
 -- Example chat templates for this configuration:
 CONFIG["CHAT_TEMPLATES"] = {}
 

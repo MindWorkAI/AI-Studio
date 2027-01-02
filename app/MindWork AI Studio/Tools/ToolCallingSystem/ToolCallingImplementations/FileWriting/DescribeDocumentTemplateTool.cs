@@ -56,7 +56,7 @@ public sealed class DescribeDocumentTemplateTool(SettingsManager settingsManager
         // Where the tool which creates documents runs:
         VisibleIn = new()
         {
-            AllowedComponents = [Components.CHAT],
+            AllowedComponents = [Components.CHAT, Components.AGENT_MODE],
         },
 
         Activation = ToolActivation.CONTEXT,

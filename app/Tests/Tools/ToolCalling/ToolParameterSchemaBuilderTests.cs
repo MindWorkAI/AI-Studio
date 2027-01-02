@@ -43,6 +43,18 @@ public sealed class ToolParameterSchemaBuilderTests
     }
 
     [Test]
+    public void ARequiredBooleanIsRequired()
+    {
+        var schema = Built(ToolParameterSchemaBuilder.Create().RequiredBoolean("is_unread", "Unread mails only."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(schema["properties"]!["is_unread"]!["type"]!.GetValue<string>(), Is.EqualTo("boolean"));
+            Assert.That(schema["required"]!.AsArray().Select(name => name!.GetValue<string>()), Is.EqualTo(new[] { "is_unread" }));
+        }
+    }
+
+    [Test]
     public void AListWithoutChoicesTakesAnyString()
     {
         var items = Built(ToolParameterSchemaBuilder.Create().OptionalStringArray("tags", "Some tags."))["properties"]!["tags"]!["items"]!;

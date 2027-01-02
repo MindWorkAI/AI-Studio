@@ -33,6 +33,8 @@ public sealed class ToolParameterSchemaBuilder
 
     public ToolParameterSchemaBuilder OptionalNumber(string name, string description) => this.Add(name, "number", description, isRequired: false);
 
+    public ToolParameterSchemaBuilder RequiredBoolean(string name, string description) => this.Add(name, "boolean", description, isRequired: true);
+
     public ToolParameterSchemaBuilder OptionalBoolean(string name, string description) => this.Add(name, "boolean", description, isRequired: false);
 
     public ToolParameterSchemaBuilder RequiredEnum(string name, string description, params string[] allowedValues) => this.Add(name, "string", description, isRequired: true, allowedValues);

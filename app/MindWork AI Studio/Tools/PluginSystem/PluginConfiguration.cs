@@ -1,5 +1,8 @@
 using System.Globalization;
+using System.Linq.Expressions;
+using System.Numerics;
 
+using AIStudio.Agents.Harnesses;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
@@ -16,6 +19,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
     private static readonly ILogger LOG = Program.LOGGER_FACTORY.CreateLogger(nameof(PluginConfiguration));
 
     private const string MINIMUM_PROVIDER_CONFIDENCE_SETTING = "DataTools.MinimumProviderConfidenceByToolId";
+    private const string AGENT_ROLE_PROVIDERS_SETTING = "DataAgentMode.ProviderByRole";
 
     private List<PluginConfigurationObject> configObjects = [];
     private List<DataMandatoryInfo> mandatoryInfos = [];
@@ -504,6 +508,9 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // Config: describing images
         ManagedConfiguration.TryProcessConfiguration(x => x.ImageDescription, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.ImageDescription, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+
+        // Config: the agent team
+        this.ProcessAgentModeSettings(settingsTable, dryRun);
 
         // Config: enterprise-managed approvals for assistant plugins
         this.TryProcessEnterpriseApprovedAssistantPlugins(settingsTable, dryRun);
@@ -1008,6 +1015,68 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         }
 
         return true;
+    }
+
+    private void ProcessAgentModeSettings(LuaTable settingsTable, bool dryRun)
+    {
+        ManagedConfiguration.TryProcessConfiguration(x => x.AgentMode, x => x.DefaultHarnessId, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.AgentMode, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+
+        // Entries which are no such thing never match a role, so they do no harm, but the organization has to hear about them:
+        ManagedConfiguration.TryProcessConfiguration(x => x.AgentMode, x => x.ProviderByRole, this.Id, settingsTable, dryRun);
+        if (!dryRun)
+        {
+            foreach (var key in GetInvalidAgentRoleProviders(settingsTable))
+                LOG.LogWarning("The configuration plugin '{PluginName}' chooses a provider for '{RoleKey}' in {SettingName}, which is ignored: a key is the ID of an agent team, or the one of a team and the one of its role with a dot in between, and a value is the ID of a provider.", this.Name, key, AGENT_ROLE_PROVIDERS_SETTING);
+        }
+
+        // What the team may use for a task:
+        ManagedConfiguration.TryProcessConfiguration(x => x.AgentMode, x => x.BudgetLevel, this.Id, settingsTable, dryRun);
+        this.ProcessLimitedNumber(x => x.AgentMode, x => x.MaximumTokensPerSession, DataAgentMode.TOKEN_LIMITS, settingsTable, dryRun);
+        this.ProcessLimitedNumber(x => x.AgentMode, x => x.MaximumActiveMinutesPerSession, DataAgentMode.ACTIVE_MINUTE_LIMITS, settingsTable, dryRun);
+        this.ProcessLimitedNumber(x => x.AgentMode, x => x.MaximumSubAgentsPerSession, DataAgentMode.SUB_AGENT_LIMITS, settingsTable, dryRun);
+
+        // What the team asks of a server which many people share:
+        this.ProcessLimitedNumber(x => x.AgentMode, x => x.MaximumParallelRuns, DataAgentMode.PARALLEL_RUN_LIMITS, settingsTable, dryRun);
+        this.ProcessLimitedNumber(x => x.AgentMode, x => x.MinimumPauseBetweenStepsSeconds, new(DataAgentMode.PAUSE_LIMITS.ShortestSeconds, DataAgentMode.PAUSE_LIMITS.LongestSeconds), settingsTable, dryRun);
+        this.ProcessLimitedNumber(x => x.AgentMode, x => x.MaximumPauseBetweenStepsSeconds, new(DataAgentMode.PAUSE_LIMITS.ShortestSeconds, DataAgentMode.PAUSE_LIMITS.LongestSeconds), settingsTable, dryRun);
+        this.ProcessLimitedNumber(x => x.AgentMode, x => x.MaximumProviderWaitMinutes, DataAgentMode.PROVIDER_WAIT_MINUTE_LIMITS, settingsTable, dryRun);
+
+        ManagedConfiguration.TryProcessConfiguration(x => x.AgentMode, x => x.AllowAdditionalSearchRequests, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.AgentMode, x => x.AlwaysShowMoreSettings, this.Id, settingsTable, dryRun);
+    }
+
+    /// <summary>
+    /// Processes a number which has to lie within limits. One beyond them is ignored, and the log says so.
+    /// </summary>
+    private void ProcessLimitedNumber<TClass, TNumber>(Expression<Func<Data, TClass>> configSelection, Expression<Func<TClass, TNumber>> propertyExpression, NumberLimits<TNumber> limits, LuaTable settingsTable, bool dryRun) where TNumber : struct, INumber<TNumber>
+    {
+        var settingName = SettingsManager.ToSettingName(propertyExpression);
+        if (!ManagedConfiguration.TryProcessConfiguration(configSelection, propertyExpression, this.Id, settingsTable, dryRun, validator: limits.Allows) && settingsTable.TryGetValue(settingName, out _))
+            LOG.LogWarning("The setting {SettingName} configured by plugin {ConfigPluginId} is ignored, because it must be a number between {Minimum} and {Maximum}.", settingName, this.Id, limits.Minimum, limits.Maximum);
+    }
+
+    /// <summary>
+    /// Finds the entries of DataAgentMode.ProviderByRole which can never apply, e.g., because of a typing error.
+    /// </summary>
+    /// <param name="settingsTable">The table of settings of the plugin.</param>
+    /// <returns>The keys of these entries, none for most plugins.</returns>
+    internal static IReadOnlyList<string> GetInvalidAgentRoleProviders(LuaTable settingsTable)
+    {
+        if (!settingsTable.TryGetValue(AGENT_ROLE_PROVIDERS_SETTING, out var configuredValue) || !configuredValue.TryRead<LuaTable>(out var configuredTable))
+            return [];
+
+        var invalidKeys = new List<string>();
+        var previousKey = LuaValue.Nil;
+        while (configuredTable.TryGetNext(previousKey, out var pair))
+        {
+            previousKey = pair.Key;
+            var isValid = pair.Key.TryRead<string>(out var key) && AgentRoleProviders.IsValidKey(key) && pair.Value.TryRead<string>(out var providerId) && Guid.TryParse(providerId, out _);
+            if (!isValid)
+                invalidKeys.Add(pair.Key.ToString());
+        }
+
+        return invalidKeys;
     }
 
     private void TryProcessEnterpriseApprovedAssistantPlugins(LuaTable settingsTable, bool dryRun)

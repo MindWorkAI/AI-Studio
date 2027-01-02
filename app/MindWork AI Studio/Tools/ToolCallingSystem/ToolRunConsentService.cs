@@ -32,12 +32,27 @@ public sealed class ToolRunConsentService(ToolRegistry toolRegistry, SettingsMan
     /// <param name="options">How to ask, e.g., whether the work makes sense without the tools.</param>
     /// <param name="alreadyDecided">The collections decided before, which are not asked about again.</param>
     /// <returns>What the user decided, with the collections they allowed.</returns>
-    public async Task<ToolRunConsent> AskAsync(IDialogService dialogService, IEnumerable<string> runnableToolIds, ToolRunConsentOptions options, IReadOnlySet<string>? alreadyDecided = null)
+    public Task<ToolRunConsent> AskAsync(IDialogService dialogService, IEnumerable<string> runnableToolIds, ToolRunConsentOptions options, IReadOnlySet<string>? alreadyDecided = null) => this.AskForToolsAsync(dialogService, toolRegistry.ExpandSelection(runnableToolIds), options, alreadyDecided);
+
+    /// <summary>
+    /// Asks the user, where needed, whether exactly these tools may run without asking during work in the background.
+    /// </summary>
+    /// <remarks>
+    /// For work which uses only some tools of a collection, see IToolHarness.AllowedToolIds. AskAsync would ask for the
+    /// whole collection, and report it as one which cannot run because of a tool the work never uses, e.g., one which
+    /// deletes mails. The consent still names collections, as every allowance does, so the harness keeps back the others.
+    /// </remarks>
+    /// <param name="dialogService">The dialog service of the caller.</param>
+    /// <param name="toolIds">The tools the work may use, by their own IDs, never by that of a collection.</param>
+    /// <param name="options">How to ask, e.g., whether the work makes sense without the tools.</param>
+    /// <param name="alreadyDecided">The collections decided before, which are not asked about again.</param>
+    /// <returns>What the user decided, with the collections they allowed.</returns>
+    public async Task<ToolRunConsent> AskForToolsAsync(IDialogService dialogService, IReadOnlyCollection<string> toolIds, ToolRunConsentOptions options, IReadOnlySet<string>? alreadyDecided = null)
     {
         var policy = ToolApprovalPolicy.From(settingsManager, toolRegistry);
         var definitionsByToolId = new Dictionary<string, ToolDefinition>(StringComparer.Ordinal);
         var implementationsByToolId = new Dictionary<string, IToolImplementation>(StringComparer.Ordinal);
-        foreach (var toolId in toolRegistry.ExpandSelection(runnableToolIds))
+        foreach (var toolId in toolIds)
         {
             if (toolRegistry.GetDefinition(toolId) is not { } definition || toolRegistry.GetImplementation(definition.ImplementationKey) is not { } implementation)
                 continue;

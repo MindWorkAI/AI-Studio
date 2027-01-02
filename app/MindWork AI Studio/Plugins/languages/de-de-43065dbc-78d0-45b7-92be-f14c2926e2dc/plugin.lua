@@ -48,6 +48,93 @@ LANG_NAME = "Deutsch (Deutschland)"
 
 UI_TEXT_CONTENT = {}
 
+-- The team "{0}" cannot work right now, because every tool is missing which these roles need: {1}
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::AGENTTEAMREADINESS::T2562230968"] = "Das Team „{0}“ kann derzeit nicht arbeiten, weil alle Werkzeuge fehlen, die diese Rollen benötigen: {1}"
+
+-- Your organization has switched tools off. Therefore, no agent team can work.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::AGENTTEAMREADINESS::T3287593746"] = "Ihre Organisation hat die Werkzeuge deaktiviert. Daher kann kein Agenten-Team arbeiten."
+
+-- Your organization has switched tools off. Therefore, no agent team can work.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::AGENTTEAMREADINESS::T3287593746::INFORMAL"] = "Deine Organisation hat die Werkzeuge deaktiviert. Daher kann kein Agenten-Team arbeiten."
+
+-- Compares and judges what the other agents found.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::ANALYSISROLE::T1438188235"] = "Vergleicht und bewertet, was die anderen Agenten herausgefunden haben."
+
+-- Analysis
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::ANALYSISROLE::T200169283"] = "Analyse"
+
+-- Result
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T1347088452"] = "Ergebnis"
+
+-- Works on larger office tasks, from research and calculations to sorting mails and writing documents.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T137140483"] = "Bearbeitet größere Aufträge aus dem Büroalltag, von Recherchen und Berechnungen bis zum Sortieren von E-Mails und Schreiben von Dokumenten."
+
+-- Needs rework
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T1889501182"] = "Nachbessern"
+
+-- Changes wanted
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T1920510077"] = "Änderungen gewünscht"
+
+-- Task
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T1995390348"] = "Auftrag"
+
+-- All good
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T2151673649"] = "Alles in Ordnung"
+
+-- Approval of the plan
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T2298735595"] = "Freigabe des Plans"
+
+-- Approved
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T3331920026"] = "Freigegeben"
+
+-- Work
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T3687128704"] = "Arbeit"
+
+-- Business Team
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T3838860784"] = "Business-Team"
+
+-- Calculation
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::CALCULATIONROLE::T3175222262"] = "Berechnung"
+
+-- Computes with tools, so that no number is guessed.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::CALCULATIONROLE::T3611798579"] = "Führt Berechnungen mit Werkzeugen durch, damit keine Zahlen geraten werden."
+
+-- Coordination
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::COORDINATIONROLE::T1737534106"] = "Koordination"
+
+-- Hands out the steps of the plan, and puts the results together.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::COORDINATIONROLE::T587073600"] = "Verteilt die Schritte des Plans und führt die Ergebnisse zusammen."
+
+-- Finds out what the task takes, and makes a plan for it.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::PLANNINGROLE::T2958637423"] = "Findet heraus, was der Auftrag erfordert, und erstellt einen Plan dafür."
+
+-- Planning
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::PLANNINGROLE::T4104288196"] = "Planung"
+
+-- Reads and sorts mails: marks them, moves them, and creates folders.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::PROCESSINGROLE::T3064443505"] = "Liest und sortiert E-Mails: markiert sie, verschiebt sie und erstellt Ordner."
+
+-- Processing
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::PROCESSINGROLE::T885103078"] = "Bearbeitung"
+
+-- Research
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::RESEARCHROLE::T1554954732"] = "Recherche"
+
+-- Looks things up in files, data sources, the wiki, the web, and scientific papers.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::RESEARCHROLE::T2653045552"] = "Recherchiert in Dateien und Datenquellen, im Wiki, im Web und in wissenschaftlichen Papern."
+
+-- Review
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::REVIEWROLE::T1793414657"] = "Prüfung"
+
+-- Checks the result against the task and its sources.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::REVIEWROLE::T3829704110"] = "Prüft das Ergebnis anhand des Auftrags und der Quellen."
+
+-- Writing
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::WRITINGROLE::T1011777007"] = "Redaktion"
+
+-- Writes the text, the document, or the table which is the result.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::WRITINGROLE::T3215646000"] = "Schreibt das Ergebnis: einen Text, ein Dokument oder eine Tabelle."
+
 -- The summary grew too long for the context window of the model which writes it. Please select a model which takes longer texts.
 UI_TEXT_CONTENT["AISTUDIO::AIOPERATIONS::CONVERSATIONSUMMARY::CONVERSATIONSUMMARYOPERATION::T2793013947"] = "Die Zusammenfassung ist für das Kontextfenster des Modells, das sie schreibt, zu lang geworden. Bitte wählen Sie ein Modell, das längere Texte verarbeiten kann."
 
@@ -28280,6 +28367,81 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTE
 
 -- Tool calling support is not enabled by default for this model, but you can enable this capability in the expert settings of the provider if you are sure the model supports it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTENSIONS::T3805542503::INFORMAL"] = "Die Unterstützung für Werkzeug-Aufrufe ist für dieses Modell standardmäßig nicht aktiviert, aber du kannst diese Funktion in den Experten-Einstellungen des Anbieters aktivieren, wenn du sicher bist, dass das Modell dies unterstützt."
+
+-- This tool works only within a task of the agent team, so AI Studio did not run it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::AGENTCONTROLTOOL::T1378957644"] = "Dieses Werkzeug funktioniert nur innerhalb eines Auftrags an das Agenten-Team, daher hat AI Studio es nicht ausgeführt."
+
+-- The AI wants to ask this question: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::ASKUSERTOOL::T1725334613"] = "Die KI möchte diese Frage stellen: {0}"
+
+-- Ask the User
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::ASKUSERTOOL::T367997396"] = "Rückfrage stellen"
+
+-- Lets an agent ask a question before it plans a task.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::ASKUSERTOOL::T400899105"] = "Ermöglicht einem Agenten, vor der Planung eines Auftrags eine Rückfrage zu stellen."
+
+-- Delegate Tasks
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::DELEGATETASKSTOOL::T1988320688"] = "Aufgaben delegieren"
+
+-- Lets an agent hand out work to the other agents of its team, and read their reports.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::DELEGATETASKSTOOL::T3215566687"] = "Ermöglicht einem Agenten, Aufgaben an die anderen Agenten seines Teams zu verteilen und deren Berichte zu lesen."
+
+-- The AI wants to hand out these tasks to other agents: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::DELEGATETASKSTOOL::T4260284467"] = "Die KI möchte diese Aufgaben an andere Agenten weitergeben: {0}"
+
+-- The AI wants to see page {0} of the list of the materials of this task.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::LISTMATERIALSTOOL::T3003233426"] = "Die KI möchte Seite {0} der Materialliste dieses Auftrags sehen."
+
+-- Lets an agent see which long texts the agents of its team have collected or written for the task so far.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::LISTMATERIALSTOOL::T3383489985"] = "Ermöglicht einem Agenten zu sehen, welche langen Texte die Agenten seines Teams bisher für den Auftrag gesammelt oder geschrieben haben."
+
+-- List Materials
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::LISTMATERIALSTOOL::T414224699"] = "Materialien auflisten"
+
+-- Read Material
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::READMATERIALTOOL::T1213034502"] = "Material lesen"
+
+-- Lets an agent read a long text of its task page by page, such as a web page or the report of another agent.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::READMATERIALTOOL::T2981923918"] = "Ermöglicht einem Agenten, einen langen Text seines Auftrags Seite für Seite zu lesen, etwa eine Webseite oder den Bericht eines anderen Agenten."
+
+-- The AI wants to read page {0} of the material '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::READMATERIALTOOL::T3605042817"] = "Die KI möchte Seite {0} des Materials „{1}“ lesen."
+
+-- The material '{0}' holds content which the AI provider of this agent may not see, so AI Studio did not hand it over.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::READMATERIALTOOL::T750809252"] = "Das Material „{0}“ enthält Inhalte, die der KI-Anbieter dieses Agenten nicht sehen darf, deshalb hat AI Studio es nicht weitergegeben."
+
+-- The AI wants to hand in a plan with these steps: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITPLANTOOL::T1604463768"] = "Die KI möchte einen Plan mit folgenden Schritten einreichen: {0}"
+
+-- Submit Plan
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITPLANTOOL::T3407886520"] = "Plan einreichen"
+
+-- Lets an agent hand in the plan for a task, which the user then approves.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITPLANTOOL::T935699860"] = "Ermöglicht einem Agenten, den Plan für einen Auftrag zur Freigabe einzureichen."
+
+-- The AI wants to hand in its report: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITREPORTTOOL::T3049166138"] = "Die KI möchte ihren Bericht einreichen: {0}"
+
+-- Submit Report
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITREPORTTOOL::T545582113"] = "Bericht einreichen"
+
+-- Lets an agent hand in the report with which its work ends.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITREPORTTOOL::T866688506"] = "Ermöglicht einem Agenten, den Bericht einzureichen, mit dem seine Arbeit endet."
+
+-- The AI wants to mark the step '{0}' of the plan as done.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::UPDATEPLANSTEPTOOL::T1182494537"] = "Die KI möchte den Schritt „{0}“ des Plans als erledigt markieren."
+
+-- Lets an agent mark the steps of the plan which are done or left out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::UPDATEPLANSTEPTOOL::T2435320942"] = "Ermöglicht einem Agenten, die Schritte des Plans als erledigt oder ausgelassen zu markieren."
+
+-- The AI wants to have the step '{0}' of the plan done again.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::UPDATEPLANSTEPTOOL::T2654456938"] = "Die KI möchte, dass der Schritt „{0}“ des Plans erneut ausgeführt wird."
+
+-- Update Plan
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::UPDATEPLANSTEPTOOL::T3311909903"] = "Plan aktualisieren"
+
+-- The AI wants to leave out the step '{0}' of the plan.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::UPDATEPLANSTEPTOOL::T987776411"] = "Die KI möchte den Schritt „{0}“ des Plans auslassen."
 
 -- Lets the AI ask about details of the images you attached to a chat. An AI model which reads images looks at them and answers.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1129741622"] = "Ermöglicht der KI, nach Details der Bilder zu fragen, die Sie an einen Chat angehängt haben. Ein KI-Modell, das Bilder lesen kann, sieht sie sich an und antwortet."

@@ -26,6 +26,33 @@ public static class AppIcons
     /// <summary>Shows or hides advanced or expert settings.</summary>
     public const string ADVANCED_SETTINGS = LucideIcons.SLIDERS_HORIZONTAL;
 
+    /// <summary>Marks the agent team for office work.</summary>
+    public const string AGENT_BUSINESS_TEAM = LucideIcons.BRIEFCASE_BUSINESS;
+
+    /// <summary>Marks the role of an agent team which compares and judges what the others found.</summary>
+    public const string AGENT_ROLE_ANALYSIS = LucideIcons.CHART_NO_AXES_COMBINED;
+
+    /// <summary>Marks the role of an agent team which computes.</summary>
+    public const string AGENT_ROLE_CALCULATION = LucideIcons.CALCULATOR;
+
+    /// <summary>Marks the role of an agent team which hands out the work.</summary>
+    public const string AGENT_ROLE_COORDINATION = LucideIcons.WAYPOINTS;
+
+    /// <summary>Marks the role of an agent team which makes the plan.</summary>
+    public const string AGENT_ROLE_PLANNING = LucideIcons.MAP;
+
+    /// <summary>Marks the role of an agent team which sorts mails.</summary>
+    public const string AGENT_ROLE_PROCESSING = LucideIcons.MAIL_CHECK;
+
+    /// <summary>Marks the role of an agent team which finds things out.</summary>
+    public const string AGENT_ROLE_RESEARCH = LucideIcons.TELESCOPE;
+
+    /// <summary>Marks the role of an agent team which checks the result.</summary>
+    public const string AGENT_ROLE_REVIEW = LucideIcons.CLIPBOARD_CHECK;
+
+    /// <summary>Marks the role of an agent team which writes the result.</summary>
+    public const string AGENT_ROLE_WRITING = LucideIcons.SQUARE_PEN;
+
     /// <summary>Marks the AI, such as its role in a chat.</summary>
     public const string AI = LucideIcons.SPARKLES;
 
@@ -1331,8 +1358,14 @@ public static class AppIcons
     /// <summary>Marks the tool that computes the repayment schedule of a loan.</summary>
     public const string TOOL_AMORTIZATION_SCHEDULE = LucideIcons.BANKNOTE_ARROW_DOWN;
 
+    /// <summary>Marks the tool with which an agent asks the user a question about its task.</summary>
+    public const string TOOL_ASK_USER = LucideIcons.MESSAGE_CIRCLE_QUESTION_MARK;
+
     /// <summary>Marks a tool call which waits for the user to confirm it, such as in a workspace or on an assistant tile.</summary>
     public const string TOOL_CALL_AWAITS_CONFIRMATION = LucideIcons.TRIANGLE_EXCLAMATION_POINT;
+
+    /// <summary>Marks the tool with which an agent hands out work to the other agents of its team.</summary>
+    public const string TOOL_DELEGATE_TASKS = LucideIcons.WORKFLOW;
 
     /// <summary>Marks the tool that computes how an asset loses its value over the years.</summary>
     public const string TOOL_DEPRECIATION_SCHEDULE = LucideIcons.CHART_NO_AXES_COLUMN_DECREASING;
@@ -1346,6 +1379,12 @@ public static class AppIcons
     /// <summary>Marks the tool that computes with vectors.</summary>
     public const string TOOL_LINEAR_ALGEBRA = LucideIcons.MOVE_3D;
 
+    /// <summary>Marks the tool with which an agent lists the materials of its task.</summary>
+    public const string TOOL_LIST_MATERIALS = LucideIcons.FILE_STACK;
+
+    /// <summary>Marks the tool with which an agent reads a material of its task.</summary>
+    public const string TOOL_READ_MATERIAL = LucideIcons.BOOK_OPEN_TEXT;
+
     /// <summary>Marks the tool that reads the stored results of calculations.</summary>
     public const string TOOL_READ_RESULT = LucideIcons.FILE_DIGIT;
 
@@ -1355,8 +1394,17 @@ public static class AppIcons
     /// <summary>Marks the tool that shows stored results of calculations again.</summary>
     public const string TOOL_SHOW_RESULT = LucideIcons.TABLE_2;
 
+    /// <summary>Marks the tool with which an agent hands in the plan for its task.</summary>
+    public const string TOOL_SUBMIT_PLAN = LucideIcons.ROUTE;
+
+    /// <summary>Marks the tool with which an agent hands in its report.</summary>
+    public const string TOOL_SUBMIT_REPORT = LucideIcons.FILE_CHECK;
+
     /// <summary>Marks the tool that computes mathematical expressions symbolically.</summary>
     public const string TOOL_SYMBOLIC_MATH = LucideIcons.SQUARE_FUNCTION;
+
+    /// <summary>Marks the tool with which an agent marks the steps of its plan as done.</summary>
+    public const string TOOL_UPDATE_PLAN_STEP = LucideIcons.SQUARE_CHECK_BIG;
 
     /// <summary>Marks the trademarks and brand assets of AI Studio.</summary>
     public const string TRADEMARKS = LucideIcons.CIRCLE_LETTER_R;

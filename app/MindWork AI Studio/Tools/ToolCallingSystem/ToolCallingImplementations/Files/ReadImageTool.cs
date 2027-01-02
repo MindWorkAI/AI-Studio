@@ -78,7 +78,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Defau
         // The user chooses the folders in the chat, and confirms every call there, as for Find Files:
         VisibleIn = new ToolVisibilityDefinition
         {
-            AllowedComponents = [Components.CHAT]
+            AllowedComponents = [Components.CHAT, Components.AGENT_MODE]
         },
 
         // The minimum provider confidence is that of the collection, see FilesToolCollection:

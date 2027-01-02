@@ -256,6 +256,48 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     }
 
     [Test]
+    public void NoSettingAsksAboutAToolWhichOnlyAHarnessOffers()
+    {
+        //
+        // The collection of the tool requires confirmation as well, e.g., because an organization wrote its ID into the
+        // settings by hand. Whoever leads a hidden run could still not answer:
+        //
+        var registry = this.CreateRegistry(
+            new TestTool(Definition(activation: ToolActivation.HARNESS)) { OutboundData = ToolOutboundData.NONE },
+            new TestTool(Definition(OTHER_TOOL_ID)) { OutboundData = ToolOutboundData.NONE });
+        this.SettingsManager.ConfigurationData.Tools.UserToolApprovalByToolId[TOOL_ID] = nameof(ToolApprovalNeed.REQUIRED);
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var mode in Enum.GetValues<ToolApprovalMode>())
+            {
+                this.SettingsManager.ConfigurationData.Tools.ToolApprovalMode = mode;
+                var policy = ToolApprovalPolicy.From(this.SettingsManager, registry);
+
+                Assert.That(Asks(policy, TOOL_ID), Is.False, $"{mode}: The tool only hands something to the run itself.");
+                Assert.That(Asks(policy, OTHER_TOOL_ID), Is.EqualTo(mode is ToolApprovalMode.ASK_FOR_EVERY_TOOL), $"{mode}: Every other tool keeps its question.");
+            }
+        }
+
+        return;
+
+        bool Asks(ToolApprovalPolicy policy, string toolId)
+        {
+            var implementation = registry.GetImplementation(toolId)!;
+            using var arguments = JsonDocument.Parse("{}");
+            return ToolApprovalRules.MayRequireApproval(policy, toolId, implementation) || ToolApprovalRules.RequiresApproval(policy, toolId, implementation, arguments.RootElement, new());
+        }
+    }
+
+    [Test]
+    public void AToolOfAHarnessWhichInsistsOnAQuestionKeepsIt()
+    {
+        var policy = ToolApprovalPolicy.DEFAULT with { HarnessToolIds = new HashSet<string>(StringComparer.Ordinal) { TOOL_ID } };
+
+        Assert.That(ToolApprovalRules.MayRequireApproval(policy, TOOL_ID, CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS).Tool), Is.True, "Only the settings step back. What the tool itself demands stays.");
+    }
+
+    [Test]
     public async Task AToolWhichAlwaysAsksAsksAlsoWhenTheUserChoseNeverToBeAsked()
     {
         var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS);

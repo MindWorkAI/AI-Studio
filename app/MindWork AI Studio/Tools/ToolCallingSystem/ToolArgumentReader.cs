@@ -216,18 +216,26 @@ internal static class ToolArgumentReader
     /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
     /// <returns>The value, or null when the model left the argument out.</returns>
     /// <exception cref="ArgumentException">The argument is no boolean.</exception>
-    public static bool? ReadOptionalBoolean(JsonElement arguments, string propertyName, string whenLeftOut)
-    {
-        if (!TryGetArgument(arguments, propertyName, out var value))
-            return null;
+    public static bool? ReadOptionalBoolean(JsonElement arguments, string propertyName, string whenLeftOut) =>
+        TryGetArgument(arguments, propertyName, out var value) ? ReadBoolean(propertyName, value, whenLeftOut) : null;
 
-        return value.ValueKind switch
-        {
-            JsonValueKind.True => true,
-            JsonValueKind.False => false,
-            _ => throw InvalidArgument(propertyName, value, "true or false", whenLeftOut),
-        };
-    }
+    /// <summary>
+    /// Reads an argument the model always has to pass, and which has to be true or false, see ReadOptionalBoolean.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <returns>The value.</returns>
+    /// <exception cref="ArgumentException">The argument is missing or no boolean.</exception>
+    public static bool ReadRequiredBoolean(JsonElement arguments, string propertyName) => TryGetArgument(arguments, propertyName, out var value)
+        ? ReadBoolean(propertyName, value, whenLeftOut: null)
+        : throw new ArgumentException($"Missing required argument '{propertyName}'.");
+
+    private static bool ReadBoolean(string propertyName, JsonElement value, string? whenLeftOut) => value.ValueKind switch
+    {
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        _ => throw InvalidArgument(propertyName, value, "true or false", whenLeftOut),
+    };
 
     /// <summary>
     /// Reads an optional argument which has to be a date, or a date with a time of day.

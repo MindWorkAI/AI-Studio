@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using AIStudio.Agents.Harnesses;
 using AIStudio.Chat;
 
 namespace AIStudio.Agents.Sessions;
@@ -31,6 +32,11 @@ internal sealed class AgentEnumConverterFactory : JsonConverterFactory
 
         // The numbers of a budget count, not its level:
         For(AgentBudgetLevel.SMALL),
+
+        // No flow with them is sound, and nothing was approved:
+        For(AgentFlowStationKind.UNKNOWN),
+        For(AgentFlowHandoverKind.UNKNOWN),
+        For(AgentFlowOutcome.NEEDS_CHANGES),
     }.ToFrozenDictionary();
 
     /// <inheritdoc />

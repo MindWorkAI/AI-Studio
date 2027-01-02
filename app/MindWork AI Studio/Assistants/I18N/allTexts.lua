@@ -46,6 +46,93 @@ LANG_NAME = "English (United States)"
 
 UI_TEXT_CONTENT = {}
 
+-- The team "{0}" cannot work right now, because every tool is missing which these roles need: {1}
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::AGENTTEAMREADINESS::T2562230968"] = "The team \"{0}\" cannot work right now, because every tool is missing which these roles need: {1}"
+
+-- Your organization has switched tools off. Therefore, no agent team can work.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::AGENTTEAMREADINESS::T3287593746"] = "Your organization has switched tools off. Therefore, no agent team can work."
+
+-- Your organization has switched tools off. Therefore, no agent team can work.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::AGENTTEAMREADINESS::T3287593746::INFORMAL"] = "Your organization has switched tools off. Therefore, no agent team can work."
+
+-- Compares and judges what the other agents found.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::ANALYSISROLE::T1438188235"] = "Compares and judges what the other agents found."
+
+-- Analysis
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::ANALYSISROLE::T200169283"] = "Analysis"
+
+-- Result
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T1347088452"] = "Result"
+
+-- Works on larger office tasks, from research and calculations to sorting mails and writing documents.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T137140483"] = "Works on larger office tasks, from research and calculations to sorting mails and writing documents."
+
+-- Needs rework
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T1889501182"] = "Needs rework"
+
+-- Changes wanted
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T1920510077"] = "Changes wanted"
+
+-- Task
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T1995390348"] = "Task"
+
+-- All good
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T2151673649"] = "All good"
+
+-- Approval of the plan
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T2298735595"] = "Approval of the plan"
+
+-- Approved
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T3331920026"] = "Approved"
+
+-- Work
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T3687128704"] = "Work"
+
+-- Business Team
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::BUSINESSTEAMHARNESS::T3838860784"] = "Business Team"
+
+-- Calculation
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::CALCULATIONROLE::T3175222262"] = "Calculation"
+
+-- Computes with tools, so that no number is guessed.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::CALCULATIONROLE::T3611798579"] = "Computes with tools, so that no number is guessed."
+
+-- Coordination
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::COORDINATIONROLE::T1737534106"] = "Coordination"
+
+-- Hands out the steps of the plan, and puts the results together.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::COORDINATIONROLE::T587073600"] = "Hands out the steps of the plan, and puts the results together."
+
+-- Finds out what the task takes, and makes a plan for it.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::PLANNINGROLE::T2958637423"] = "Finds out what the task takes, and makes a plan for it."
+
+-- Planning
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::PLANNINGROLE::T4104288196"] = "Planning"
+
+-- Reads and sorts mails: marks them, moves them, and creates folders.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::PROCESSINGROLE::T3064443505"] = "Reads and sorts mails: marks them, moves them, and creates folders."
+
+-- Processing
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::PROCESSINGROLE::T885103078"] = "Processing"
+
+-- Research
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::RESEARCHROLE::T1554954732"] = "Research"
+
+-- Looks things up in files, data sources, the wiki, the web, and scientific papers.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::RESEARCHROLE::T2653045552"] = "Looks things up in files, data sources, the wiki, the web, and scientific papers."
+
+-- Review
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::REVIEWROLE::T1793414657"] = "Review"
+
+-- Checks the result against the task and its sources.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::REVIEWROLE::T3829704110"] = "Checks the result against the task and its sources."
+
+-- Writing
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::WRITINGROLE::T1011777007"] = "Writing"
+
+-- Writes the text, the document, or the table which is the result.
+UI_TEXT_CONTENT["AISTUDIO::AGENTS::HARNESSES::BUSINESSTEAM::WRITINGROLE::T3215646000"] = "Writes the text, the document, or the table which is the result."
+
 -- The summary grew too long for the context window of the model which writes it. Please select a model which takes longer texts.
 UI_TEXT_CONTENT["AISTUDIO::AIOPERATIONS::CONVERSATIONSUMMARY::CONVERSATIONSUMMARYOPERATION::T2793013947"] = "The summary grew too long for the context window of the model which writes it. Please select a model which takes longer texts."
 
@@ -28278,6 +28365,81 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTE
 
 -- Tool calling support is not enabled by default for this model, but you can enable this capability in the expert settings of the provider if you are sure the model supports it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTENSIONS::T3805542503::INFORMAL"] = "Tool calling support is not enabled by default for this model, but you can enable this capability in the expert settings of the provider if you are sure the model supports it."
+
+-- This tool works only within a task of the agent team, so AI Studio did not run it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::AGENTCONTROLTOOL::T1378957644"] = "This tool works only within a task of the agent team, so AI Studio did not run it."
+
+-- The AI wants to ask this question: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::ASKUSERTOOL::T1725334613"] = "The AI wants to ask this question: {0}"
+
+-- Ask the User
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::ASKUSERTOOL::T367997396"] = "Ask the User"
+
+-- Lets an agent ask a question before it plans a task.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::ASKUSERTOOL::T400899105"] = "Lets an agent ask a question before it plans a task."
+
+-- Delegate Tasks
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::DELEGATETASKSTOOL::T1988320688"] = "Delegate Tasks"
+
+-- Lets an agent hand out work to the other agents of its team, and read their reports.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::DELEGATETASKSTOOL::T3215566687"] = "Lets an agent hand out work to the other agents of its team, and read their reports."
+
+-- The AI wants to hand out these tasks to other agents: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::DELEGATETASKSTOOL::T4260284467"] = "The AI wants to hand out these tasks to other agents: {0}"
+
+-- The AI wants to see page {0} of the list of the materials of this task.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::LISTMATERIALSTOOL::T3003233426"] = "The AI wants to see page {0} of the list of the materials of this task."
+
+-- Lets an agent see which long texts the agents of its team have collected or written for the task so far.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::LISTMATERIALSTOOL::T3383489985"] = "Lets an agent see which long texts the agents of its team have collected or written for the task so far."
+
+-- List Materials
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::LISTMATERIALSTOOL::T414224699"] = "List Materials"
+
+-- Read Material
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::READMATERIALTOOL::T1213034502"] = "Read Material"
+
+-- Lets an agent read a long text of its task page by page, such as a web page or the report of another agent.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::READMATERIALTOOL::T2981923918"] = "Lets an agent read a long text of its task page by page, such as a web page or the report of another agent."
+
+-- The AI wants to read page {0} of the material '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::READMATERIALTOOL::T3605042817"] = "The AI wants to read page {0} of the material '{1}'."
+
+-- The material '{0}' holds content which the AI provider of this agent may not see, so AI Studio did not hand it over.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::READMATERIALTOOL::T750809252"] = "The material '{0}' holds content which the AI provider of this agent may not see, so AI Studio did not hand it over."
+
+-- The AI wants to hand in a plan with these steps: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITPLANTOOL::T1604463768"] = "The AI wants to hand in a plan with these steps: {0}"
+
+-- Submit Plan
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITPLANTOOL::T3407886520"] = "Submit Plan"
+
+-- Lets an agent hand in the plan for a task, which the user then approves.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITPLANTOOL::T935699860"] = "Lets an agent hand in the plan for a task, which the user then approves."
+
+-- The AI wants to hand in its report: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITREPORTTOOL::T3049166138"] = "The AI wants to hand in its report: {0}"
+
+-- Submit Report
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITREPORTTOOL::T545582113"] = "Submit Report"
+
+-- Lets an agent hand in the report with which its work ends.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::SUBMITREPORTTOOL::T866688506"] = "Lets an agent hand in the report with which its work ends."
+
+-- The AI wants to mark the step '{0}' of the plan as done.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::UPDATEPLANSTEPTOOL::T1182494537"] = "The AI wants to mark the step '{0}' of the plan as done."
+
+-- Lets an agent mark the steps of the plan which are done or left out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::UPDATEPLANSTEPTOOL::T2435320942"] = "Lets an agent mark the steps of the plan which are done or left out."
+
+-- The AI wants to have the step '{0}' of the plan done again.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::UPDATEPLANSTEPTOOL::T2654456938"] = "The AI wants to have the step '{0}' of the plan done again."
+
+-- Update Plan
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::UPDATEPLANSTEPTOOL::T3311909903"] = "Update Plan"
+
+-- The AI wants to leave out the step '{0}' of the plan.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::AGENTMODE::UPDATEPLANSTEPTOOL::T987776411"] = "The AI wants to leave out the step '{0}' of the plan."
 
 -- Lets the AI ask about details of the images you attached to a chat. An AI model which reads images looks at them and answers.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1129741622"] = "Lets the AI ask about details of the images you attached to a chat. An AI model which reads images looks at them and answers."

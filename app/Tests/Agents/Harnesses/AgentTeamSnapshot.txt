@@ -1,0 +1,156 @@
+# business_team
+
+## planning
+purpose: Finds out what a task takes, and makes the plan.
+rights: READS_PRIVATE_CONTENT
+limits: 30 tool calls, 600,000 characters of results, 600,000 tokens
+control tools: submit_plan, ask_user, read_material
+works only with one of: no tool needed
+tools:
+- search_confluence: READS_PRIVATE_CONTENT
+- semantic_search: READS_PRIVATE_CONTENT
+- find_files: READS_PRIVATE_CONTENT
+- get_file_outline: READS_PRIVATE_CONTENT
+- read_file: READS_PRIVATE_CONTENT
+- search_in_file: READS_PRIVATE_CONTENT
+- search_mails: READS_PRIVATE_CONTENT
+- read_mail: READS_PRIVATE_CONTENT
+- count_mails: READS_PRIVATE_CONTENT
+- list_mail_folders: READS_PRIVATE_CONTENT
+
+## coordination
+purpose: Hands out the steps of the plan, and puts the results together.
+rights: NONE
+limits: 150 tool calls, 1,500,000 characters of results, any number of tokens
+control tools: delegate_tasks, update_plan_step, submit_report, read_material, list_materials
+works only with one of: no tool needed
+tools: none
+
+## research
+purpose: Finds things out and reports what the sources say, wherever it has access: on the web, in scientific papers, in the wiki, in data sources, and in files.
+rights: READS_PRIVATE_CONTENT, SEARCHES_THE_WEB
+limits: 40 tool calls, 1,000,000 characters of results, 800,000 tokens
+control tools: submit_report, read_material, list_materials
+works only with one of: web_search, read_web_page, search_literature, search_confluence, semantic_search, find_files
+tools:
+- web_search: SEARCHES_THE_WEB
+- read_web_page: SEARCHES_THE_WEB
+- search_literature: SEARCHES_THE_WEB
+- read_paper: SEARCHES_THE_WEB
+- search_confluence: READS_PRIVATE_CONTENT
+- semantic_search: READS_PRIVATE_CONTENT
+- find_files: READS_PRIVATE_CONTENT
+- get_file_outline: READS_PRIVATE_CONTENT
+- read_file: READS_PRIVATE_CONTENT
+- search_in_file: READS_PRIVATE_CONTENT
+- read_image: READS_PRIVATE_CONTENT
+- transcribe_media: READS_PRIVATE_CONTENT
+
+## calculation
+purpose: Computes exactly with tools, e.g., totals, comparisons, loans, depreciation, and equations, and reads the numbers from files itself.
+rights: READS_PRIVATE_CONTENT
+limits: 40 tool calls, 400,000 characters of results, 500,000 tokens
+control tools: submit_report, read_material, list_materials
+works only with one of: calculate, compute_symbolically, linear_algebra, financial_mathematics, amortization_schedule, depreciation_schedule
+tools:
+- calculate: NONE
+- compute_symbolically: NONE
+- linear_algebra: NONE
+- financial_mathematics: NONE
+- amortization_schedule: NONE
+- depreciation_schedule: NONE
+- look_up_formula: NONE
+- read_result: NONE
+- find_files: READS_PRIVATE_CONTENT
+- get_file_outline: READS_PRIVATE_CONTENT
+- read_file: READS_PRIVATE_CONTENT
+- search_in_file: READS_PRIVATE_CONTENT
+
+## analysis
+purpose: Compares, interprets, and judges what others found or what documents say. It computes nothing and searches nothing on the web.
+rights: READS_PRIVATE_CONTENT
+limits: 30 tool calls, 800,000 characters of results, 600,000 tokens
+control tools: submit_report, read_material, list_materials
+works only with one of: no tool needed
+tools:
+- semantic_search: READS_PRIVATE_CONTENT
+- find_files: READS_PRIVATE_CONTENT
+- get_file_outline: READS_PRIVATE_CONTENT
+- read_file: READS_PRIVATE_CONTENT
+- search_in_file: READS_PRIVATE_CONTENT
+- read_image: READS_PRIVATE_CONTENT
+- transcribe_media: READS_PRIVATE_CONTENT
+
+## processing
+purpose: Works in the mailboxes of the user: finds and reads mails, marks them, moves them, and creates mail folders. It cannot delete or send mails.
+rights: READS_PRIVATE_CONTENT, CHANGES_CONTENT
+limits: 40 tool calls, 400,000 characters of results, 400,000 tokens
+control tools: submit_report, read_material, list_materials
+works only with one of: search_mails
+tools:
+- search_mails: READS_PRIVATE_CONTENT
+- read_mail: READS_PRIVATE_CONTENT
+- count_mails: READS_PRIVATE_CONTENT
+- list_mail_folders: READS_PRIVATE_CONTENT
+- mark_mails: READS_PRIVATE_CONTENT, CHANGES_CONTENT
+- move_mails: READS_PRIVATE_CONTENT, CHANGES_CONTENT
+- create_mail_folder: READS_PRIVATE_CONTENT, CHANGES_CONTENT
+
+## writing
+purpose: Writes the text, the document, or the table which the user gets, from the reports and materials of the others. The only role which can create files.
+rights: READS_PRIVATE_CONTENT, CREATES_FILES
+limits: 30 tool calls, 600,000 characters of results, 800,000 tokens
+control tools: submit_report, read_material, list_materials
+works only with one of: no tool needed
+tools:
+- write_file: CREATES_FILES
+- create_document: CREATES_FILES
+- create_table: CREATES_FILES
+- describe_document_template: NONE
+- find_files: READS_PRIVATE_CONTENT
+- get_file_outline: READS_PRIVATE_CONTENT
+- read_file: READS_PRIVATE_CONTENT
+- search_in_file: READS_PRIVATE_CONTENT
+
+## review
+purpose: Checks the finished result against the task and its sources, and approves it or asks for changes.
+rights: READS_PRIVATE_CONTENT, SEARCHES_THE_WEB
+limits: 30 tool calls, 600,000 characters of results, 600,000 tokens
+control tools: submit_report, read_material, list_materials
+works only with one of: no tool needed
+tools:
+- read_web_page: SEARCHES_THE_WEB
+- search_confluence: READS_PRIVATE_CONTENT
+- semantic_search: READS_PRIVATE_CONTENT
+- find_files: READS_PRIVATE_CONTENT
+- get_file_outline: READS_PRIVATE_CONTENT
+- read_file: READS_PRIVATE_CONTENT
+- search_in_file: READS_PRIVATE_CONTENT
+- read_image: READS_PRIVATE_CONTENT
+- calculate: NONE
+- compute_symbolically: NONE
+- linear_algebra: NONE
+- financial_mathematics: NONE
+- amortization_schedule: NONE
+- depreciation_schedule: NONE
+- look_up_formula: NONE
+- read_result: NONE
+
+## Flow
+- task: TASK
+- planning: ROLES, planning
+- plan_approval: USER_DECISION
+- coordination: ROLES, coordination
+- work: ROLES, research + calculation + analysis + processing
+- writing: ROLES, writing
+- review: ROLES, required, review
+- result: RESULT
+- task -> planning: NEXT, DONE
+- planning -> plan_approval: NEXT, DONE
+- plan_approval -> planning: NEXT, NEEDS_CHANGES
+- plan_approval -> coordination: NEXT, APPROVED
+- coordination -> work: DELEGATION, DONE
+- coordination -> writing: DELEGATION, DONE
+- coordination -> review: NEXT, DONE
+- review -> coordination: NEXT, NEEDS_CHANGES, at most 2 times
+- review -> result: NEXT, APPROVED

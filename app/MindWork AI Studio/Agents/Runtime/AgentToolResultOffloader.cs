@@ -36,8 +36,9 @@ public sealed class AgentToolResultOffloader(AgentMaterialStore store, AgentSess
     /// <inheritdoc />
     public async Task<OffloadedToolResult?> OffloadAsync(OffloadableToolResult result, CancellationToken token)
     {
-        // A page of a material would otherwise become a material itself, and nobody would ever read it:
-        if (result.ToolId is ToolSelectionRules.READ_MATERIAL_TOOL_ID || result.Content.Length < MINIMUM_CHARACTERS)
+        // A page of a material would otherwise become a material itself, and nobody would ever read it. The same holds for
+        // the beginnings of the reports of a delegation, which are materials already:
+        if (result.ToolId is ToolSelectionRules.READ_MATERIAL_TOOL_ID or ToolSelectionRules.DELEGATE_TASKS_TOOL_ID || result.Content.Length < MINIMUM_CHARACTERS)
             return null;
 
         //

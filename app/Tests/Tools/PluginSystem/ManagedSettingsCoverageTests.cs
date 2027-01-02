@@ -240,7 +240,7 @@ public sealed class ManagedSettingsCoverageTests
         if (valueType.IsEnum)
             return $"\"{Enum.GetName(valueType, defaultValue!)}\"";
 
-        if (valueType == typeof(int))
+        if (valueType == typeof(int) || valueType == typeof(long))
             return Convert.ToString(defaultValue, CultureInfo.InvariantCulture)!;
 
         if (valueType == typeof(Guid))

@@ -101,11 +101,12 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Defau
 
         //
         // The user chooses the folders of a search in the chat, and confirms every call there. An
-        // assistant runs its calls where nobody can confirm them, see ToolRunConsentService:
+        // assistant runs its calls where nobody can confirm them, see ToolRunConsentService. So do the
+        // runs of the agent team, but the user chose their folders and allowed the tools beforehand:
         //
         VisibleIn = new()
         {
-            AllowedComponents = [Components.CHAT],
+            AllowedComponents = [Components.CHAT, Components.AGENT_MODE],
         },
 
         // The minimum provider confidence is that of the collection, see FilesToolCollection:

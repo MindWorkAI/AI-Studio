@@ -78,5 +78,5 @@ internal sealed class DocumentTemplateAITask(DocumentTemplateFillingService fill
     /// <summary>
     /// The chat as it stands right now, with everything it demands because of what it read so far.
     /// </summary>
-    private DocumentExportSource SourceOf(ChatThread chat, IProvider provider) => DocumentExportSource.Of(chat.Name, chat.CaptureRestrictions(), provider.ConfiguredProviderId, settingsManager.GetMinimumConfidenceLevel(Components.CHAT));
+    private DocumentExportSource SourceOf(ChatThread chat, IProvider provider) => DocumentExportSource.Of(chat.Name, chat.CaptureRestrictions(), provider.ConfiguredProviderId, settingsManager.GetMinimumConfidenceLevel(chat.RuntimeComponent));
 }

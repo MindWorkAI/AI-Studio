@@ -5,6 +5,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -695,7 +696,7 @@ public sealed class ToolRegistry
     /// <returns>The policy for one request.</returns>
     public ToolApprovalPolicy GetApprovalPolicy() => this.GetApprovalPolicy(this.currentSnapshot);
 
-    private ToolApprovalPolicy GetApprovalPolicy(ToolRegistrySnapshot snapshot) => ToolApprovalPolicy.Create(this.settingsManager, snapshot.GetCollectionId, this.GetDecidedApprovalNeeds(snapshot));
+    private ToolApprovalPolicy GetApprovalPolicy(ToolRegistrySnapshot snapshot) => ToolApprovalPolicy.Create(this.settingsManager, snapshot.GetCollectionId, this.GetDecidedApprovalNeeds(snapshot), snapshot.HarnessToolIds);
 
     private IReadOnlyDictionary<string, ToolApprovalNeed> GetDecidedApprovalNeeds(ToolRegistrySnapshot snapshot)
     {
@@ -1037,6 +1038,8 @@ public sealed class ToolRegistry
     /// from the context of the chat, see ToolActivation. Each one passes the same checks, and only
     /// then is it asked what it offers in this request, see IToolImplementation.ResolveFunctionAsync
     /// and IToolImplementation.ResolveSystemPromptInstructionsAsync.<br/><br/>
+    /// Where a harness drives the thread, its control tools come first, and of all others only those
+    /// remain which it allows, see IToolHarness.<br/><br/>
     /// Whether the model has to search its tools is decided before they are asked, because the answer
     /// changes how they word their instructions, see ToolResolutionContext.SearchesTools.
     /// </remarks>
@@ -1078,12 +1081,14 @@ public sealed class ToolRegistry
         var selectedToolIdSet = ExpandSelection(snapshot, selectedToolIds);
         this.logger.LogDebug("Resolving runnable tools for provider '{Provider}' with model '{ModelId}'. Selected tool IDs: [{ToolIds}].", provider.InstanceName, provider.Model.Id, string.Join(", ", selectedToolIdSet.OrderBy(x => x, StringComparer.Ordinal)));
 
+        var harness = context.ChatThread.RuntimeToolHarness;
         var definitions = GetDefinitionsForComponent(snapshot, component)
             .Where(x => x.Activation is ToolActivation.CONTEXT || selectedToolIdSet.Contains(x.Id))
+            .Where(x => harness is null || harness.AllowedToolIds.Contains(x.Id))
             .ToList();
 
         var outboundDataRestriction = context.ChatThread.RequiredOutboundDataRestriction.Restriction;
-        var candidates = new List<RunnableTool>(definitions.Count);
+        List<RunnableTool> candidates = harness is null ? [] : [..GetControlTools(snapshot, harness, component)];
         foreach (var definition in definitions)
         {
             var check = await this.CheckToolAsync(snapshot, definition, providerConfidence, outboundDataRestriction);
@@ -1152,6 +1157,26 @@ public sealed class ToolRegistry
     }
 
     /// <summary>
+    /// The tools with which the model steers the work of a harness, in the order the harness names them.
+    /// </summary>
+    /// <remarks>
+    /// As for Search Tools, the settings have no say in them: there is nothing to select, to switch off, or to configure,
+    /// and a run which may not hand in its report could never end. Without any tools at all, there is no such run either,
+    /// see SettingsManager.AreToolsEnabled.
+    /// </remarks>
+    private static IEnumerable<RunnableTool> GetControlTools(ToolRegistrySnapshot snapshot, IToolHarness harness, Components component)
+    {
+        foreach (var toolId in harness.ControlToolIds)
+        {
+            if (snapshot.GetDefinition(toolId) is not { Activation: ToolActivation.HARNESS } definition || !definition.VisibleIn.IsVisibleIn(component))
+                continue;
+
+            if (snapshot.GetImplementation(definition) is { IsAvailable: true } implementation)
+                yield return new RunnableTool(definition, implementation);
+        }
+    }
+
+    /// <summary>
     /// Whether the model has to search the selected tools of a request instead of getting all of them right away.
     /// </summary>
     /// <remarks>
@@ -1185,7 +1210,7 @@ public sealed class ToolRegistry
         .ToList();
 
     /// <summary>
-    /// Offers the search, the tools which offer themselves, and those the model loaded before. The model has to load all others.
+    /// Offers the search, the control tools of a harness, the tools which offer themselves, and those the model loaded before. The model has to load all others.
     /// </summary>
     /// <remarks>
     /// The loaded tools come last and in the order of loading, so a tool loaded meanwhile only makes the list longer, and
@@ -1212,7 +1237,7 @@ public sealed class ToolRegistry
 
         var loadedTools = loadedToolIds.Select(toolId => tools.FirstOrDefault(tool => tool.Definition.Id.Equals(toolId, StringComparison.Ordinal))).OfType<RunnableTool>().ToList();
         var directTools = tools
-            .Where(tool => tool.Definition.Activation is ToolActivation.CONTEXT && !ToolSelectionRules.WaitsForAnotherTool(tool.Definition.Id, context.ChatThread))
+            .Where(tool => tool.Definition.Activation is not ToolActivation.SELECTION && !ToolSelectionRules.WaitsForAnotherTool(tool.Definition.Id, context.ChatThread))
             .Except(loadedTools)
             .Concat(loadedTools)
             .ToList();

@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 
+using AIStudio.Agents.Harnesses;
 using AIStudio.Chat;
 using AIStudio.Tools.FileSearch;
 
@@ -56,6 +57,25 @@ public sealed class AgentSession
     public string Task { get; set; } = string.Empty;
 
     /// <summary>
+    /// The ID of the team which does the task.
+    /// </summary>
+    public AgentHarnessId HarnessId { get; set; }
+
+    /// <summary>
+    /// The name the team had when the session was created, for when nobody knows the team any more, e.g., since its plugin is gone.
+    /// </summary>
+    public string HarnessName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// How the team works, without the roles which could not work when the session was created, see AgentTeamReadiness.
+    /// </summary>
+    /// <remarks>
+    /// The user agreed to this flow, so the session keeps to it, whatever becomes of the team later. A session without one
+    /// can only be read.
+    /// </remarks>
+    public AgentFlow Flow { get; set; } = new();
+
+    /// <summary>
     /// How far the work has got.
     /// </summary>
     public AgentSessionStatus Status { get; set; }
@@ -78,7 +98,7 @@ public sealed class AgentSession
     /// <summary>
     /// The ID of the provider which each role uses, by the ID of the role. A role which is missing uses the provider of the settings.
     /// </summary>
-    public Dictionary<string, string> ProviderIdByRole { get; set; } = [];
+    public Dictionary<AgentRoleId, string> ProviderIdByRole { get; set; } = [];
 
     /// <summary>
     /// What the team may use at most.

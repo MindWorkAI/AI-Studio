@@ -536,7 +536,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 RequiredOutboundDataRestriction = result.RequiredOutboundDataRestriction,
                 Sources = result.Sources,
                 Passages = result.Passages,
-                ReturnedWebAddresses = result.WebAddressesCountAsGiven ? FindReturnedWebAddresses(result, document.RootElement) : [],
+                ReturnedWebAddresses = [..result.WebAddressesFromTools, ..result.WebAddressesCountAsGiven ? FindReturnedWebAddresses(result, document.RootElement) : []],
                 Attachments = result.Attachments,
                 KnownFileContents = result.KnownFileContents,
                 StoredResults = result.StoredResults,
