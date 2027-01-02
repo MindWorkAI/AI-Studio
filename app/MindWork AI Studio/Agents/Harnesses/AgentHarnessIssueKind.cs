@@ -15,6 +15,10 @@ public enum AgentHarnessIssueKind
     TOOL_NOT_FOR_AGENTS,
     REQUIRED_TOOL_MISSING,
     INVALID_LIMIT,
+    UNKNOWN_CONTROL_TOOL,
+    NO_ENDING_TOOL,
+    DELEGATION_TOOL_MISSING,
+    DELEGATION_TOOL_UNUSED,
 
     // The flow, see AgentFlowValidator:
     NOT_EXACTLY_ONE_TASK,

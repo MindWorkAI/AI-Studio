@@ -45,7 +45,7 @@ public sealed class AgentRoleDefinition
     public IReadOnlyList<string> ToolIds { get; init; } = [];
 
     /// <summary>
-    /// The tools with which the role steers the work itself, such as the one which hands in a report, in the order its model gets them.
+    /// The tools with which the role steers the work itself, such as the one which hands in a report, in the order its model gets them, see AgentControlTools.
     /// </summary>
     public IReadOnlyList<string> ControlToolIds { get; init; } = [];
 

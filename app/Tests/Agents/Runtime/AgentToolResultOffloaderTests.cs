@@ -97,11 +97,12 @@ public sealed class AgentToolResultOffloaderTests : ToolCallingLoopTestBase
     /// <summary>
     /// Otherwise, reading a material would never end.
     /// </summary>
-    [Test]
-    public async Task APageOfAMaterialStaysWhole()
+    [TestCase(ToolSelectionRules.READ_MATERIAL_TOOL_ID)]
+    [TestCase(ToolSelectionRules.DELEGATE_TASKS_TOOL_ID)]
+    public async Task WhatComesFromAMaterialStaysWhole(string toolId)
     {
         var text = LongText();
-        var run = await this.CallOnceAsync(new() { TextContent = text }, ToolSelectionRules.READ_MATERIAL_TOOL_ID);
+        var run = await this.CallOnceAsync(new() { TextContent = text }, toolId);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(run.Model.Results.Single().Content, Is.EqualTo(text));

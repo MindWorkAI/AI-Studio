@@ -86,6 +86,11 @@ internal static class ToolsOfTheApp
             new SearchLiteratureTool(scholarlyDatabases, settingsManager, null!, NullLogger<SearchLiteratureTool>.Instance),
             new ReadPaperTool(scholarlyDatabases, null!, settingsManager, toolSettingsService, null!, null!, null!, NullLogger<ReadPaperTool>.Instance),
             new SearchToolsTool(),
+            new SubmitPlanTool(settingsManager, null!),
+            new SubmitReportTool(settingsManager, null!),
+            new DelegateTasksTool(settingsManager, null!, null!),
+            new UpdatePlanStepTool(settingsManager),
+            new AskUserTool(settingsManager),
             new ReadMaterialTool(settingsManager, null!, null!),
             new ListMaterialsTool(settingsManager, null!, null!),
         ];

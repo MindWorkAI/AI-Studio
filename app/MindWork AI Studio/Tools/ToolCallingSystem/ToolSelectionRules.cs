@@ -57,6 +57,11 @@ public static class ToolSelectionRules
     public const string SEARCH_TOOLS_TOOL_ID = "search_tools";
     public const string READ_MATERIAL_TOOL_ID = "read_material";
     public const string LIST_MATERIALS_TOOL_ID = "list_materials";
+    public const string SUBMIT_PLAN_TOOL_ID = "submit_plan";
+    public const string SUBMIT_REPORT_TOOL_ID = "submit_report";
+    public const string DELEGATE_TASKS_TOOL_ID = "delegate_tasks";
+    public const string UPDATE_PLAN_STEP_TOOL_ID = "update_plan_step";
+    public const string ASK_USER_TOOL_ID = "ask_user";
 
     /// <summary>
     /// The tools which store long results with the chat, see CalculationResultStore.

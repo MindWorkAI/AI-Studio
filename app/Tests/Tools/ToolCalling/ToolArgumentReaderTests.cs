@@ -164,6 +164,18 @@ public sealed class ToolArgumentReaderTests
         Assert.That(message, Does.Contain("'is_unread' must be true or false").And.Contain($"Leave it out {WHEN_LEFT_OUT}."));
     }
 
+    [Test]
+    public void ARequiredBooleanCannotBeLeftOut()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ToolArgumentReader.ReadRequiredBoolean(Arguments("""{"is_unread":true}"""), "is_unread"), Is.True);
+            Assert.That(ToolArgumentReader.ReadRequiredBoolean(Arguments("""{"is_unread":false}"""), "is_unread"), Is.False);
+            Assert.That(Refusal(() => ToolArgumentReader.ReadRequiredBoolean(Arguments("{}"), "is_unread")), Is.EqualTo("Missing required argument 'is_unread'."));
+            Assert.That(Refusal(() => ToolArgumentReader.ReadRequiredBoolean(Arguments("""{"is_unread":"true"}"""), "is_unread")), Does.Contain("'is_unread' must be true or false").And.Not.Contain("Leave it out"));
+        }
+    }
+
     [TestCase("2026-09-01", "2026-09-01T00:00:00+02:00")]
     [TestCase("2026-09-01T14:30", "2026-09-01T14:30:00+02:00")]
     [TestCase("2026-09-01T14:30:15", "2026-09-01T14:30:15+02:00")]

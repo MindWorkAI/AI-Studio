@@ -45,6 +45,10 @@ public sealed class AgentHarnessRegistryTests
         yield return Broken(AgentHarnessIssueKind.TOOL_NOT_FOR_AGENTS, TeamWith(Role("solo", [ToolSelectionRules.DELETE_MAILS_TOOL_ID])));
         yield return Broken(AgentHarnessIssueKind.REQUIRED_TOOL_MISSING, TeamWith(Role("solo", [ToolSelectionRules.CALCULATE_TOOL_ID], [ToolSelectionRules.WEB_SEARCH_TOOL_ID])));
         yield return Broken(AgentHarnessIssueKind.INVALID_LIMIT, TeamWith(new AgentRoleDefinition { Id = "solo", Name = "Solo", Description = "Alone.", Icon = "icon", Purpose = "Alone.", SystemPrompt = "Alone.", Limits = new(1, 1, 0) }));
+        yield return Broken(AgentHarnessIssueKind.UNKNOWN_CONTROL_TOOL, TeamWith(Role("solo", controlToolIds: [ToolSelectionRules.SUBMIT_REPORT_TOOL_ID, ToolSelectionRules.READ_FILE_TOOL_ID])));
+        yield return Broken(AgentHarnessIssueKind.NO_ENDING_TOOL, TeamWith(Role("solo", controlToolIds: ToolSelectionRules.READ_MATERIAL_TOOL_ID)));
+        yield return Broken(AgentHarnessIssueKind.DELEGATION_TOOL_MISSING, Team(FullFlow(), [..FullTeam().Roles.Select(role => role.Id is "lead" ? Role("lead") : role)]));
+        yield return Broken(AgentHarnessIssueKind.DELEGATION_TOOL_UNUSED, TeamWith(Role("solo", controlToolIds: [ToolSelectionRules.SUBMIT_REPORT_TOOL_ID, ToolSelectionRules.DELEGATE_TASKS_TOOL_ID])));
         yield return Broken(AgentHarnessIssueKind.NO_RESULT, Team(new() { Stations = [Task(), Station("solo")], Handovers = [Next(TASK, "solo")] }, Role("solo")));
     }
 
@@ -72,6 +76,17 @@ public sealed class AgentHarnessRegistryTests
     public void NoRoleGetsAWholeCollection()
     {
         Assert.That(AgentHarnessValidator.Validate(TeamWith(Role("solo", [ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID]))), Is.EqualTo(new[] { new AgentHarnessIssue(AgentHarnessIssueKind.TOOL_NOT_FOR_AGENTS, ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID) }));
+    }
+
+    /// <summary>
+    /// A plan says nothing about whether a result is good, so the work would never get on.
+    /// </summary>
+    [Test]
+    public void ARoleWhichDecidesHasToReport()
+    {
+        var team = Team(FullFlow(), [..FullTeam().Roles.Select(role => role.Id is "review" ? Role("review", controlToolIds: ToolSelectionRules.SUBMIT_PLAN_TOOL_ID) : role)]);
+
+        Assert.That(AgentHarnessValidator.Validate(team), Is.EqualTo(new[] { new AgentHarnessIssue(AgentHarnessIssueKind.NO_ENDING_TOOL, "review") }));
     }
 
     [Test]

@@ -972,6 +972,112 @@ outbound data: NONE, enforces outbound data restriction: False, approval require
 system prompt instructions:
 
 
+### submit_plan
+schema version: 1
+implementation key: submit_plan
+collection: submit_plan
+settings owner: submit_plan
+activation: HARNESS
+minimum provider confidence: NONE
+visible in: chat=True, assistants=True, allowed=[AGENT_MODE], denied=[]
+function: submit_plan, strict=True
+function description: Hand in the plan for the task, which ends your work. The user reads the plan, and the team starts once they approve it.
+function parameters: {"type":"object","properties":{"goal":{"type":"string","description":"What the user will have in the end, in one to three sentences."},"steps":{"type":"array","description":"The steps, at most 30.","items":{"type":"object","properties":{"title":{"type":"string","description":"What the step is about, in a few words, in the language of the user. At most 120 characters."},"role":{"type":"string","description":"The role which does the step."},"instructions":{"type":"string","description":"What the role has to do, with everything it has to know."},"depends_on":{"type":"array","description":"The numbers of the earlier steps whose results this step needs. Empty when it needs none.","items":{"type":"integer"}},"is_search_request":{"type":"boolean","description":"True when the step looks something up outside AI Studio with nothing but its instructions. False for every other step."}},"required":["title","role","instructions","depends_on","is_search_request"],"additionalProperties":false}}},"required":["goal","steps"],"additionalProperties":false}
+settings schema: type=object, required=[]
+result filtering: NONE, execution timeout: none
+outbound data: NONE, enforces outbound data restriction: False, approval requirement: BY_MODE
+system prompt instructions:
+Hand in your plan with `submit_plan` once you know enough. This ends your work.
+- `goal` says what the user will have in the end, in their language.
+- AI Studio numbers the steps from 1, in the order in which you name them. Each step is the work of one role:
+- Write everything a role has to know into the `instructions` of its step: what to do, with which files, mails, or data, and what the result has to look like. It knows neither the task nor the rest of the plan.
+- `depends_on` lists the numbers of the earlier steps whose results a step needs. Steps which do not depend on each other run side by side.
+- Use as few steps as the task needs, at most 30. A small task needs a small plan.
+
+### submit_report
+schema version: 1
+implementation key: submit_report
+collection: submit_report
+settings owner: submit_report
+activation: HARNESS
+minimum provider confidence: NONE
+visible in: chat=True, assistants=True, allowed=[AGENT_MODE], denied=[]
+function: submit_report, strict=True
+function description: Hand in your report, which ends your work.
+function parameters: {"type":"object","properties":{"outcome":{"type":"string","description":"How your work ended.","enum":["done","partial","failed"]},"summary":{"type":"string","description":"The result in two or three sentences, at most 1000 characters."},"report":{"type":"string","description":"The whole report, in Markdown."},"material_ids":{"type":"array","description":"The IDs of the materials worth reading, e.g., m1. Empty when there is none.","items":{"type":"string"}}},"required":["outcome","summary","report","material_ids"],"additionalProperties":false}
+settings schema: type=object, required=[]
+result filtering: NONE, execution timeout: none
+outbound data: NONE, enforces outbound data restriction: False, approval requirement: BY_MODE
+system prompt instructions:
+Always end your work with `submit_report`, also when you could not do everything. Nobody reads anything else you write.
+- `outcome`: `done` when you did everything you were asked to, `partial` when something is missing, `failed` when you have nothing to show.
+- `summary`: the result in two or three sentences, by which others decide whether to read the report.
+- `report`: everything the others need from you, in Markdown: findings, numbers with their units, and where each of them comes from, such as a web address, a file, or the ID of a material. Say plainly what is uncertain, and what you could not find out.
+- `material_ids`: the materials worth reading for whoever goes on with your work. Do not copy them into the report.
+
+### delegate_tasks
+schema version: 1
+implementation key: delegate_tasks
+collection: delegate_tasks
+settings owner: delegate_tasks
+activation: HARNESS
+minimum provider confidence: NONE
+visible in: chat=True, assistants=True, allowed=[AGENT_MODE], denied=[]
+function: delegate_tasks, strict=True
+function description: Hand out work of the plan to other roles of the team. Returns their reports once all of these tasks are done.
+function parameters: {"type":"object","properties":{"tasks":{"type":"array","description":"The tasks, at most 10, which run side by side.","items":{"type":"object","properties":{"step_id":{"type":"integer","description":"The number of the step of the plan which the task belongs to."},"role":{"type":"string","description":"The role which does the task, usually the one of the step."},"title":{"type":"string","description":"What the task is about, in a few words, in the language of the user. At most 120 characters."},"instructions":{"type":"string","description":"What the role has to do, with everything it has to know. Empty to use the instructions of the step."},"material_ids":{"type":"array","description":"The IDs of the materials the role is to read, e.g., m1. Empty when it needs none.","items":{"type":"string"}},"is_search_request":{"type":"boolean","description":"True when the role is to search outside AI Studio with nothing but the instructions. False for every other task."}},"required":["step_id","role","title","instructions","material_ids","is_search_request"],"additionalProperties":false}}},"required":["tasks"],"additionalProperties":false}
+settings schema: type=object, required=[]
+result filtering: BY_TOOL, execution timeout: none
+outbound data: NONE, enforces outbound data restriction: False, approval requirement: BY_MODE
+system prompt instructions:
+Hand out the work with `delegate_tasks`. It returns once all tasks of the call are done, with one report for each.
+- Put tasks which do not depend on each other into one call, at most 10, so that they run side by side. A step can start once every step it depends on is done or skipped.
+- These roles take work from you:
+- Leave `instructions` empty to use those of the step. Write your own when the role needs more than that, or has to do something again. It learns nothing but these instructions and the materials in `material_ids`, so name there the reports it needs instead of repeating them.
+- When `report_is_complete` is false, you have only the beginning. Read the rest with `read_material` and the `report_id`, as far as you need it.
+
+### update_plan_step
+schema version: 1
+implementation key: update_plan_step
+collection: update_plan_step
+settings owner: update_plan_step
+activation: HARNESS
+minimum provider confidence: NONE
+visible in: chat=True, assistants=True, allowed=[AGENT_MODE], denied=[]
+function: update_plan_step, strict=True
+function description: Say that a step of the plan is done, is left out, or has to be done again. The user follows the work by these steps.
+function parameters: {"type":"object","properties":{"step_id":{"type":"integer","description":"The number of the step of the plan."},"status":{"type":"string","description":"The new status.","enum":["done","skipped","open"]},"reason":{"type":"string","description":"Why, in one sentence of at most 500 characters. Needed for skipped; otherwise, it may be empty."}},"required":["step_id","status","reason"],"additionalProperties":false}
+settings schema: type=object, required=[]
+result filtering: NONE, execution timeout: none
+outbound data: NONE, enforces outbound data restriction: False, approval requirement: BY_MODE
+system prompt instructions:
+Keep the plan up to date with `update_plan_step`, as soon as you have read a report.
+- `done`: the report brought what the step is for. Only then, or once it is skipped, the steps which depend on it can start.
+- `skipped`: the step is not needed anymore, or nobody can do it. `reason` says why, and the user reads it, so write it in their language.
+- `open`: the step has to be done again. Handing out its work once more with `delegate_tasks` does this by itself.
+- AI Studio marks the step of the review itself, and no step can be done before you handed it out.
+
+### ask_user
+schema version: 1
+implementation key: ask_user
+collection: ask_user
+settings owner: ask_user
+activation: HARNESS
+minimum provider confidence: NONE
+visible in: chat=True, assistants=True, allowed=[AGENT_MODE], denied=[]
+function: ask_user, strict=True
+function description: Ask the user one question about the task, and wait for the answer.
+function parameters: {"type":"object","properties":{"question":{"type":"string","description":"The question, at most 1000 characters."},"options":{"type":"array","description":"2 to 6 short answers to choose from, or an empty list.","items":{"type":"string"}}},"required":["question","options"],"additionalProperties":false}
+settings schema: type=object, required=[]
+result filtering: NONE, execution timeout: none
+outbound data: NONE, enforces outbound data restriction: False, approval requirement: BY_MODE
+system prompt instructions:
+Ask the user with `ask_user` when the plan depends on something only they can know or decide, such as which of two goals counts more.
+- Look first whether a file, a mail, or another source answers the question. Once the user approved the plan, nobody can ask them anymore.
+- Ask one question per call, in the language of the user, short and without technical terms. Do not ask for a go-ahead: the user approves the plan anyway.
+- Offer `options` when a few answers are likely. The user can always write another one.
+- When `answer` is null, the user leaves it to you: choose what fits the task best, and say so in the plan.
+
 ### read_material
 schema version: 1
 implementation key: read_material

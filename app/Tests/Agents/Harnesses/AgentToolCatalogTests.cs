@@ -65,6 +65,21 @@ public sealed class AgentToolCatalogTests : ToolRegistryTestBase
         Assert.That(asking.Intersect(AgentToolCatalog.RIGHTS_BY_TOOL_ID.Keys), Is.Empty, "The model would see the tool, but no call of it could ever run.");
     }
 
+    /// <summary>
+    /// A team may only name what stands in this list, see AgentHarnessValidator.
+    /// </summary>
+    [Test]
+    public void TheListOfControlToolsIsComplete()
+    {
+        var controlTools = ToolsOfTheApp.CreateTools(this.SettingsManager, null!).Select(tool => tool.GetDefinition()).Where(definition => definition.Activation is ToolActivation.HARNESS && definition.VisibleIn.IsVisibleIn(AIStudio.Tools.Components.AGENT_MODE)).Select(definition => definition.Id);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(AgentControlTools.TOOL_IDS, Is.EquivalentTo(controlTools.Where(toolId => toolId is not ToolSelectionRules.SEARCH_TOOLS_TOOL_ID)));
+            Assert.That(AgentControlTools.ENDING_TOOL_IDS, Is.SubsetOf(AgentControlTools.TOOL_IDS));
+        }
+    }
+
     [Test]
     public void TheRightsOfSeveralToolsAddUp()
     {

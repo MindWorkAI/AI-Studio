@@ -1331,8 +1331,14 @@ public static class AppIcons
     /// <summary>Marks the tool that computes the repayment schedule of a loan.</summary>
     public const string TOOL_AMORTIZATION_SCHEDULE = LucideIcons.BANKNOTE_ARROW_DOWN;
 
+    /// <summary>Marks the tool with which an agent asks the user a question about its task.</summary>
+    public const string TOOL_ASK_USER = LucideIcons.MESSAGE_CIRCLE_QUESTION_MARK;
+
     /// <summary>Marks a tool call which waits for the user to confirm it, such as in a workspace or on an assistant tile.</summary>
     public const string TOOL_CALL_AWAITS_CONFIRMATION = LucideIcons.TRIANGLE_EXCLAMATION_POINT;
+
+    /// <summary>Marks the tool with which an agent hands out work to the other agents of its team.</summary>
+    public const string TOOL_DELEGATE_TASKS = LucideIcons.WORKFLOW;
 
     /// <summary>Marks the tool that computes how an asset loses its value over the years.</summary>
     public const string TOOL_DEPRECIATION_SCHEDULE = LucideIcons.CHART_NO_AXES_COLUMN_DECREASING;
@@ -1361,8 +1367,17 @@ public static class AppIcons
     /// <summary>Marks the tool that shows stored results of calculations again.</summary>
     public const string TOOL_SHOW_RESULT = LucideIcons.TABLE_2;
 
+    /// <summary>Marks the tool with which an agent hands in the plan for its task.</summary>
+    public const string TOOL_SUBMIT_PLAN = LucideIcons.ROUTE;
+
+    /// <summary>Marks the tool with which an agent hands in its report.</summary>
+    public const string TOOL_SUBMIT_REPORT = LucideIcons.FILE_CHECK;
+
     /// <summary>Marks the tool that computes mathematical expressions symbolically.</summary>
     public const string TOOL_SYMBOLIC_MATH = LucideIcons.SQUARE_FUNCTION;
+
+    /// <summary>Marks the tool with which an agent marks the steps of its plan as done.</summary>
+    public const string TOOL_UPDATE_PLAN_STEP = LucideIcons.SQUARE_CHECK_BIG;
 
     /// <summary>Marks the trademarks and brand assets of AI Studio.</summary>
     public const string TRADEMARKS = LucideIcons.CIRCLE_LETTER_R;

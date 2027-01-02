@@ -47,7 +47,10 @@ internal static class TestTeams
         ],
     };
 
-    internal static AgentRoleDefinition Role(string id, IReadOnlyList<string>? toolIds = null, IReadOnlyList<string>? requiresAnyOf = null) => new()
+    /// <summary>
+    /// A role which hands in a report at its end, unless it is given other control tools.
+    /// </summary>
+    internal static AgentRoleDefinition Role(string id, IReadOnlyList<string>? toolIds = null, IReadOnlyList<string>? requiresAnyOf = null, params string[] controlToolIds) => new()
     {
         Id = id,
         Name = $"Name of {id}",
@@ -57,6 +60,7 @@ internal static class TestTeams
         SystemPrompt = "You are a test.",
         ToolIds = toolIds ?? [],
         RequiresAnyOf = requiresAnyOf ?? [],
+        ControlToolIds = controlToolIds.Length is 0 ? [ToolSelectionRules.SUBMIT_REPORT_TOOL_ID] : controlToolIds,
         Limits = new(10, 1_000, null),
     };
 
@@ -64,8 +68,8 @@ internal static class TestTeams
     /// A team with the full flow, whose searching and computing roles need their tools.
     /// </summary>
     internal static AgentHarnessDefinition FullTeam() => Team(FullFlow(),
-        Role("plan", [ToolSelectionRules.READ_FILE_TOOL_ID]),
-        Role("lead"),
+        Role("plan", [ToolSelectionRules.READ_FILE_TOOL_ID], controlToolIds: ToolSelectionRules.SUBMIT_PLAN_TOOL_ID),
+        Role("lead", controlToolIds: [ToolSelectionRules.DELEGATE_TASKS_TOOL_ID, ToolSelectionRules.SUBMIT_REPORT_TOOL_ID]),
         Role("search", [ToolSelectionRules.WEB_SEARCH_TOOL_ID, ToolSelectionRules.READ_FILE_TOOL_ID], [ToolSelectionRules.WEB_SEARCH_TOOL_ID]),
         Role("compute", [ToolSelectionRules.CALCULATE_TOOL_ID], [ToolSelectionRules.CALCULATE_TOOL_ID]),
         Role("review", [ToolSelectionRules.READ_FILE_TOOL_ID], [ToolSelectionRules.READ_FILE_TOOL_ID]));

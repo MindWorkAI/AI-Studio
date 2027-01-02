@@ -284,6 +284,11 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, ReadPaperTool>();
         builder.Services.AddSingleton<IToolCollection, ScientificLiteratureToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, SearchToolsTool>();
+        builder.Services.AddSingleton<IToolImplementation, SubmitPlanTool>();
+        builder.Services.AddSingleton<IToolImplementation, SubmitReportTool>();
+        builder.Services.AddSingleton<IToolImplementation, DelegateTasksTool>();
+        builder.Services.AddSingleton<IToolImplementation, UpdatePlanStepTool>();
+        builder.Services.AddSingleton<IToolImplementation, AskUserTool>();
         builder.Services.AddSingleton<IToolImplementation, ReadMaterialTool>();
         builder.Services.AddSingleton<IToolImplementation, ListMaterialsTool>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();

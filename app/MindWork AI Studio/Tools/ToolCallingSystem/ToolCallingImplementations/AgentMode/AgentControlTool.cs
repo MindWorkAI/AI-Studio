@@ -68,21 +68,25 @@ public abstract class AgentControlTool(SettingsManager settingsManager) : IToolI
         },
     };
 
-    /// <inheritdoc />
-    public async ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
-        context.ChatThread.RuntimeToolHarness is IAgentRun run ? await this.ResolveFunctionAsync(definition, run, token) : null;
+    /// <summary>
+    /// The instructions as they fit one run, e.g., with the roles of its team.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    protected virtual string InstructionsFor(IAgentRun run) => this.Instructions;
 
     /// <summary>
-    /// The function as a run offers it to its model.
+    /// The arguments as they fit one run, e.g., with the IDs of the roles of its team.
     /// </summary>
-    /// <param name="definition">The definition of the tool.</param>
     /// <param name="run">The run.</param>
-    /// <param name="token">The cancellation token.</param>
-    /// <returns>The function, or null when the run has no use for the tool.</returns>
-    protected virtual ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, IAgentRun run, CancellationToken token) => ValueTask.FromResult<ToolFunctionDefinition?>(definition.Function);
+    protected virtual ToolParameterSchemaBuilder ParametersFor(IAgentRun run) => this.Parameters;
 
     /// <inheritdoc />
-    public virtual ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) => ValueTask.FromResult(definition.SystemPromptInstructions);
+    public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
+        ValueTask.FromResult(context.ChatThread.RuntimeToolHarness is IAgentRun run ? definition.Function with { Parameters = this.ParametersFor(run).Build() } : null);
+
+    /// <inheritdoc />
+    public virtual ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
+        ValueTask.FromResult(context.ChatThread.RuntimeToolHarness is IAgentRun run ? this.InstructionsFor(run) : definition.SystemPromptInstructions);
 
     /// <inheritdoc />
     public abstract string Icon { get; }

@@ -1,3 +1,5 @@
+using AIStudio.Tools.ToolCallingSystem;
+
 namespace AIStudio.Agents.Harnesses;
 
 /// <summary>
@@ -21,6 +23,10 @@ public sealed record AgentHarnessIssue(AgentHarnessIssueKind Kind, string Subjec
         AgentHarnessIssueKind.TOOL_NOT_FOR_AGENTS => $"No agent may have the tool '{this.Subject}'.",
         AgentHarnessIssueKind.REQUIRED_TOOL_MISSING => $"The role '{this.Subject}' requires a tool which is not among its tools.",
         AgentHarnessIssueKind.INVALID_LIMIT => $"The role '{this.Subject}' has a limit which is not above 0.",
+        AgentHarnessIssueKind.UNKNOWN_CONTROL_TOOL => $"There is no control tool '{this.Subject}'.",
+        AgentHarnessIssueKind.NO_ENDING_TOOL => $"The role '{this.Subject}' cannot end its work. It needs the control tool '{ToolSelectionRules.SUBMIT_REPORT_TOOL_ID}', or '{ToolSelectionRules.SUBMIT_PLAN_TOOL_ID}' when it decides nothing.",
+        AgentHarnessIssueKind.DELEGATION_TOOL_MISSING => $"The role '{this.Subject}' hands out work in the flow, but lacks the control tool '{ToolSelectionRules.DELEGATE_TASKS_TOOL_ID}'.",
+        AgentHarnessIssueKind.DELEGATION_TOOL_UNUSED => $"The role '{this.Subject}' has the control tool '{ToolSelectionRules.DELEGATE_TASKS_TOOL_ID}', but hands out no work in the flow.",
 
         AgentHarnessIssueKind.NOT_EXACTLY_ONE_TASK => "The flow needs exactly one station for the task.",
         AgentHarnessIssueKind.NO_RESULT => "The flow needs a station for the result.",

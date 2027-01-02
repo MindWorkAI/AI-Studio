@@ -1,3 +1,5 @@
+using AIStudio.Tools.ToolCallingSystem;
+
 namespace AIStudio.Agents.Harnesses;
 
 /// <summary>
@@ -14,6 +16,7 @@ public static class AgentHarnessValidator
     [
         ..CheckTeam(definition),
         ..definition.Roles.SelectMany(CheckRole),
+        ..definition.Roles.SelectMany(role => CheckControlTools(role, definition.Flow)),
         ..AgentFlowValidator.Validate(definition.Flow, [..definition.Roles.Select(role => role.Id)]),
     ];
 
@@ -49,5 +52,29 @@ public static class AgentHarnessValidator
 
         if (role.Limits is { MaximumToolCalls: < 1 } or { MaximumToolResultCharacters: < 1 } or { MaximumTokens: < 1 })
             yield return new(AgentHarnessIssueKind.INVALID_LIMIT, role.Id);
+    }
+
+    /// <summary>
+    /// Checks that a role can do what the flow says about it, and nothing more.
+    /// </summary>
+    /// <param name="role">The role.</param>
+    /// <param name="flow">The flow of its team.</param>
+    private static IEnumerable<AgentHarnessIssue> CheckControlTools(AgentRoleDefinition role, AgentFlow flow)
+    {
+        foreach (var toolId in role.ControlToolIds.Where(toolId => !AgentControlTools.TOOL_IDS.Contains(toolId)))
+            yield return new(AgentHarnessIssueKind.UNKNOWN_CONTROL_TOOL, toolId);
+
+        // Only a report says how a decision turned out:
+        var endingToolIds = role.ControlToolIds.Where(AgentControlTools.ENDING_TOOL_IDS.Contains);
+        if (!endingToolIds.Any(toolId => toolId is ToolSelectionRules.SUBMIT_REPORT_TOOL_ID || !flow.IsDecidedBy(role.Id)))
+            yield return new(AgentHarnessIssueKind.NO_ENDING_TOOL, role.Id);
+
+        var delegates = flow.GetRolesToDelegateTo(role.Id).Count > 0;
+        var hasDelegationTool = role.ControlToolIds.Contains(ToolSelectionRules.DELEGATE_TASKS_TOOL_ID, StringComparer.Ordinal);
+        if (delegates && !hasDelegationTool)
+            yield return new(AgentHarnessIssueKind.DELEGATION_TOOL_MISSING, role.Id);
+
+        if (hasDelegationTool && !delegates)
+            yield return new(AgentHarnessIssueKind.DELEGATION_TOOL_UNUSED, role.Id);
     }
 }
