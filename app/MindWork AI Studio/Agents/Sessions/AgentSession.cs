@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 
+using AIStudio.Agents.Harnesses;
 using AIStudio.Chat;
 using AIStudio.Tools.FileSearch;
 
@@ -54,6 +55,25 @@ public sealed class AgentSession
     /// What the user wants to have done, in the words of the user.
     /// </summary>
     public string Task { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The ID of the team which does the task.
+    /// </summary>
+    public string HarnessId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The name the team had when the session was created, for when nobody knows the team any more, e.g., since its plugin is gone.
+    /// </summary>
+    public string HarnessName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// How the team works, without the roles which could not work when the session was created, see AgentTeamReadiness.
+    /// </summary>
+    /// <remarks>
+    /// The user agreed to this flow, so the session keeps to it, whatever becomes of the team later. A session without one
+    /// can only be read.
+    /// </remarks>
+    public AgentFlow Flow { get; set; } = new();
 
     /// <summary>
     /// How far the work has got.

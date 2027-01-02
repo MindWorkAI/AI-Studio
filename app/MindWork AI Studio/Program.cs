@@ -1,3 +1,4 @@
+using AIStudio.Agents.Harnesses;
 using AIStudio.Agents.Sessions;
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ConversationSummary;
@@ -308,6 +309,9 @@ internal sealed class Program
         builder.Services.AddSingleton<IMediaTranscriptStorage, VisualBriefingTranscriptStorage>();
         builder.Services.AddSingleton<AgentStorage>();
         builder.Services.AddSingleton<AgentMaterialStore>();
+        builder.Services.AddSingleton<IAgentHarnessSource, CodeAgentHarnessSource>();
+        builder.Services.AddSingleton<AgentHarnessRegistry>();
+        builder.Services.AddSingleton<AgentTeamReadinessService>();
         builder.Services.AddSingleton<BeyondFactsLabStore>();
         builder.Services.AddSingleton<BflConversationService>();
         builder.Services.AddSingleton<BflWorkStateGenerator>();

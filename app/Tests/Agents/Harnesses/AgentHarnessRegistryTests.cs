@@ -1,0 +1,138 @@
+using AIStudio.Agents.Harnesses;
+using AIStudio.Tools.ToolCallingSystem;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+using static AIStudio.Tests.Agents.Harnesses.TestTeams;
+
+namespace AIStudio.Tests.Agents.Harnesses;
+
+/// <summary>
+/// Checks which agent teams anybody can choose.
+/// </summary>
+[TestFixture]
+public sealed class AgentHarnessRegistryTests
+{
+    private sealed class Harness(Func<AgentHarnessDefinition> definition) : IAgentHarness
+    {
+        public AgentHarnessDefinition GetDefinition() => definition();
+    }
+
+    private sealed class PluginSource(params IAgentHarness[] harnesses) : IAgentHarnessSource
+    {
+        public IReadOnlyList<IAgentHarness> Harnesses { get; set; } = harnesses;
+
+        public string SourceName => "plugins";
+
+        public IReadOnlyList<IAgentHarness> GetHarnesses() => this.Harnesses;
+    }
+
+    private sealed class BrokenSource : IAgentHarnessSource
+    {
+        public string SourceName => "broken";
+
+        public IReadOnlyList<IAgentHarness> GetHarnesses() => throw new InvalidOperationException("No team today.");
+    }
+
+    private static IEnumerable<TestCaseData> BrokenTeams()
+    {
+        yield return Broken(AgentHarnessIssueKind.INVALID_HARNESS_ID, With(SingleRoleTeam(), id: "A.Team"));
+        yield return Broken(AgentHarnessIssueKind.MISSING_NAME, With(SingleRoleTeam(), name: " "));
+        yield return Broken(AgentHarnessIssueKind.NO_ROLE, Team(new() { Stations = [Task(), Result()], Handovers = [Next(TASK, RESULT)] }));
+        yield return Broken(AgentHarnessIssueKind.INVALID_ROLE_ID, TeamWith(Role("Solo")));
+        yield return Broken(AgentHarnessIssueKind.DUPLICATE_ROLE_ID, TeamWith(Role("solo"), Role("solo")));
+        yield return Broken(AgentHarnessIssueKind.INCOMPLETE_ROLE, TeamWith(new AgentRoleDefinition { Id = "solo", Name = "Solo", Description = "Alone.", Icon = "icon", Purpose = "Alone.", SystemPrompt = string.Empty, Limits = new(1, 1, null) }));
+        yield return Broken(AgentHarnessIssueKind.TOOL_NOT_FOR_AGENTS, TeamWith(Role("solo", [ToolSelectionRules.DELETE_MAILS_TOOL_ID])));
+        yield return Broken(AgentHarnessIssueKind.REQUIRED_TOOL_MISSING, TeamWith(Role("solo", [ToolSelectionRules.CALCULATE_TOOL_ID], [ToolSelectionRules.WEB_SEARCH_TOOL_ID])));
+        yield return Broken(AgentHarnessIssueKind.INVALID_LIMIT, TeamWith(new AgentRoleDefinition { Id = "solo", Name = "Solo", Description = "Alone.", Icon = "icon", Purpose = "Alone.", SystemPrompt = "Alone.", Limits = new(1, 1, 0) }));
+        yield return Broken(AgentHarnessIssueKind.NO_RESULT, Team(new() { Stations = [Task(), Station("solo")], Handovers = [Next(TASK, "solo")] }, Role("solo")));
+    }
+
+    [TestCaseSource(nameof(BrokenTeams))]
+    public void ATeamWhichIsNotSoundIsLeftOut(AgentHarnessIssueKind expectedKind, AgentHarnessDefinition definition)
+    {
+        var registry = CreateRegistry(new PluginSource(new Harness(() => definition), new Harness(FullTeam)));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(AgentHarnessValidator.Validate(definition).Select(issue => issue.Kind), Does.Contain(expectedKind));
+            Assert.That(registry.GetDefinitions().Select(team => team.Name), Is.EqualTo(new[] { "Test team" }), "The sound team next to it stays.");
+            Assert.That(registry.Find("test_team")!.Roles, Has.Count.EqualTo(5));
+        }
+    }
+
+    [Test]
+    public void EveryRuleForATeamHasATest()
+    {
+        var tested = BrokenTeams().Select(testCase => (AgentHarnessIssueKind)testCase.Arguments[0]!).Where(kind => kind < AgentHarnessIssueKind.NOT_EXACTLY_ONE_TASK);
+
+        Assert.That(tested, Is.EquivalentTo(Enum.GetValues<AgentHarnessIssueKind>().Where(kind => kind < AgentHarnessIssueKind.NOT_EXACTLY_ONE_TASK)));
+    }
+
+    [Test]
+    public void NoRoleGetsAWholeCollection()
+    {
+        Assert.That(AgentHarnessValidator.Validate(TeamWith(Role("solo", [ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID]))), Is.EqualTo(new[] { new AgentHarnessIssue(AgentHarnessIssueKind.TOOL_NOT_FOR_AGENTS, ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID) }));
+    }
+
+    [Test]
+    public void ATeamOfTheAppKeepsItsIdWhateverAPluginDoes()
+    {
+        var registry = CreateRegistry(new PluginSource(new Harness(() => With(SingleRoleTeam(), name: "From a plugin"))), new CodeAgentHarnessSource([new Harness(() => With(SingleRoleTeam(), name: "From the app"))]));
+
+        Assert.That(registry.GetDefinitions().Select(team => team.Name), Is.EqualTo(new[] { "From the app" }));
+    }
+
+    [Test]
+    public void ASourceWhichFailsTakesNoOtherTeamAlong()
+    {
+        var registry = CreateRegistry(new BrokenSource(), new PluginSource(new Harness(() => throw new InvalidOperationException("Not this one."))), new CodeAgentHarnessSource([new Harness(SingleRoleTeam)]));
+
+        Assert.That(registry.Find("test_team"), Is.Not.Null);
+    }
+
+    [Test]
+    public void ATeamSpeaksTheLanguageOfTheMoment()
+    {
+        var names = new List<string> { "Team" };
+        var registry = CreateRegistry(new PluginSource(new Harness(() => With(SingleRoleTeam(), name: names[^1]))));
+        names.Add("Mannschaft");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.Find("test_team")!.Name, Is.EqualTo("Mannschaft"));
+            Assert.That(registry.GetDefinitions()[0].Name, Is.EqualTo("Mannschaft"));
+        }
+    }
+
+    [Test]
+    public void ATeamComesAndGoesWithItsPlugin()
+    {
+        var source = new PluginSource();
+        var registry = CreateRegistry(source);
+        Assert.That(registry.Find("test_team"), Is.Null);
+
+        source.Harnesses = [new Harness(SingleRoleTeam)];
+        registry.Rebuild();
+        Assert.That(registry.Find("test_team"), Is.Not.Null);
+
+        source.Harnesses = [];
+        registry.Rebuild();
+        Assert.That(registry.Find("test_team"), Is.Null);
+    }
+
+    private static AgentHarnessRegistry CreateRegistry(params IAgentHarnessSource[] sources) => new(sources, NullLogger<AgentHarnessRegistry>.Instance);
+
+    private static TestCaseData Broken(AgentHarnessIssueKind expectedKind, AgentHarnessDefinition definition) => new TestCaseData(expectedKind, definition).SetArgDisplayNames(expectedKind.ToString());
+
+    private static AgentHarnessDefinition TeamWith(params AgentRoleDefinition[] roles) => Team(SingleRoleTeam().Flow, roles);
+
+    private static AgentHarnessDefinition With(AgentHarnessDefinition team, string? id = null, string? name = null) => new()
+    {
+        Id = id ?? team.Id,
+        Name = name ?? team.Name,
+        Description = team.Description,
+        Icon = team.Icon,
+        Roles = team.Roles,
+        Flow = team.Flow,
+    };
+}

@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using AIStudio.Agents.Harnesses;
 using AIStudio.Agents.Sessions;
 using AIStudio.Chat;
 using AIStudio.Provider;
@@ -24,6 +25,75 @@ public sealed class AgentSessionFormatTests
           "format_version": 1,
           "name": "Messe in Köln",
           "task": "Vergleiche die Anbieter.\nDanke! 日本",
+          "harness_id": "small_team",
+          "harness_name": "Kleines Team",
+          "flow": {
+            "stations": [
+              {
+                "id": "task",
+                "kind": "TASK",
+                "name": "Auftrag",
+                "role_ids": [],
+                "is_required": false
+              },
+              {
+                "id": "research",
+                "kind": "ROLES",
+                "name": "Recherche",
+                "role_ids": [
+                  "research"
+                ],
+                "is_required": false
+              },
+              {
+                "id": "review",
+                "kind": "ROLES",
+                "name": "Prüfung",
+                "role_ids": [
+                  "review"
+                ],
+                "is_required": true
+              },
+              {
+                "id": "result",
+                "kind": "RESULT",
+                "name": "Ergebnis",
+                "role_ids": [],
+                "is_required": false
+              }
+            ],
+            "handovers": [
+              {
+                "from": "task",
+                "to": "research",
+                "kind": "NEXT",
+                "outcome": "DONE",
+                "label": ""
+              },
+              {
+                "from": "research",
+                "to": "review",
+                "kind": "NEXT",
+                "outcome": "DONE",
+                "label": ""
+              },
+              {
+                "from": "review",
+                "to": "research",
+                "kind": "NEXT",
+                "outcome": "NEEDS_CHANGES",
+                "label": "Nachbessern",
+                "maximum_times": 2
+              },
+              {
+                "from": "review",
+                "to": "result",
+                "kind": "NEXT",
+                "outcome": "APPROVED",
+                "label": "In Ordnung"
+              }
+            ]
+          },
           "status": "WAITING_FOR_APPROVAL",
           "created_at": "2027-01-01T08:00:00+00:00",
           "updated_at": "2027-01-01T09:30:00+00:00",
@@ -87,6 +157,25 @@ public sealed class AgentSessionFormatTests
     {
         Name = "Messe in Köln",
         Task = "Vergleiche die Anbieter.\nDanke! 日本",
+        HarnessId = "small_team",
+        HarnessName = "Kleines Team",
+        Flow = new()
+        {
+            Stations =
+            [
+                new() { Id = "task", Kind = AgentFlowStationKind.TASK, Name = "Auftrag" },
+                new() { Id = "research", Kind = AgentFlowStationKind.ROLES, Name = "Recherche", RoleIds = ["research"] },
+                new() { Id = "review", Kind = AgentFlowStationKind.ROLES, Name = "Prüfung", RoleIds = ["review"], IsRequired = true },
+                new() { Id = "result", Kind = AgentFlowStationKind.RESULT, Name = "Ergebnis" },
+            ],
+            Handovers =
+            [
+                new() { From = "task", To = "research", Kind = AgentFlowHandoverKind.NEXT },
+                new() { From = "research", To = "review", Kind = AgentFlowHandoverKind.NEXT },
+                new() { From = "review", To = "research", Kind = AgentFlowHandoverKind.NEXT, Outcome = AgentFlowOutcome.NEEDS_CHANGES, Label = "Nachbessern", MaximumTimes = 2 },
+                new() { From = "review", To = "result", Kind = AgentFlowHandoverKind.NEXT, Outcome = AgentFlowOutcome.APPROVED, Label = "In Ordnung" },
+            ],
+        },
         Status = AgentSessionStatus.WAITING_FOR_APPROVAL,
         CreatedAt = new(2027, 1, 1, 8, 0, 0, TimeSpan.Zero),
         UpdatedAt = new(2027, 1, 1, 9, 30, 0, TimeSpan.Zero),
@@ -174,6 +263,7 @@ public sealed class AgentSessionFormatTests
             Assert.That(JsonSerializer.Serialize(session.Restrictions, AgentModeJson.OPTIONS), Is.EqualTo(JsonSerializer.Serialize(ChatRestrictions.NONE, AgentModeJson.OPTIONS)));
             Assert.That(session.Status, Is.EqualTo(AgentSessionStatus.CREATED));
             Assert.That(session.Plan, Is.Null);
+            Assert.That(AgentFlowValidator.Validate(session.Flow, []), Is.Not.Empty, "A session without a flow cannot go on.");
             Assert.That(session.ProviderIdByRole, Is.Empty);
             Assert.That(session.Folders, Is.Empty);
             Assert.That(session.Budget.MaximumTokens, Is.Zero, "A budget which nobody knows allows nothing.");
