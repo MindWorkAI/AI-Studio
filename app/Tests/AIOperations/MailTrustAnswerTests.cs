@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 using AIStudio.AIOperations.MailTrust;
 using AIStudio.Provider;
@@ -10,8 +11,9 @@ namespace AIStudio.Tests.AIOperations;
 /// Checks what the model which rates a mail reads, and which of its answers count.
 /// </summary>
 [TestFixture]
-public sealed class MailTrustAnswerTests
+public sealed partial class MailTrustAnswerTests
 {
+    private static readonly MailTrustFacts STRANGER = new(MailAuthenticity.CONFIRMED, "dmarc=pass", false, 0, false, []);
     private static readonly MailTrustFacts FACTS = new(MailAuthenticity.FAILED, "spf=pass, dmarc=fail", null, 3, false, [new(MailTrustSignalKind.REPLY_GOES_TO_OTHER_DOMAIN, "claims@other.example", "service@bank.example")]);
 
     [Test]
@@ -22,9 +24,9 @@ public sealed class MailTrustAnswerTests
             Here is my rating:
 
             ```json
-            {"level": "suspicious", "reasons": [" Die Mail fragt nach\n  Ihrem Passwort. ", "", null, "Η προθεσμία είναι σύντομη."]}
+            {"signs": ["ASKS_FOR_LOGIN"], "reasons": [" Die Mail fragt nach\n  Ihrem Passwort. ", "", null, "Η προθεσμία είναι σύντομη."], "level": "suspicious"}
             ```
-            """);
+            """, STRANGER);
 
         using (Assert.EnterMultipleScope())
         {
@@ -38,7 +40,7 @@ public sealed class MailTrustAnswerTests
     public void ReasonsBeyondTheLimitsAreCut()
     {
         var reasons = Enumerable.Range(1, 8).Select(number => $"{number} {new string('x', 400)}");
-        var result = MailTrustOperation.ReadAnswer($$"""{"level": "UNCLEAR", "reasons": [{{string.Join(", ", reasons.Select(reason => $"\"{reason}\""))}}]}""");
+        var result = MailTrustOperation.ReadAnswer($$"""{"signs": [], "level": "UNCLEAR", "reasons": [{{string.Join(", ", reasons.Select(reason => $"\"{reason}\""))}}]}""", STRANGER);
 
         using (Assert.EnterMultipleScope())
         {
@@ -49,21 +51,57 @@ public sealed class MailTrustAnswerTests
     }
 
     [TestCase("This mail is fine.", TestName = "NoJson")]
-    [TestCase("""{"level": "SUSPICIOUS", "reasons": ["The mail""", TestName = "BrokenOffJson")]
+    [TestCase("""{"signs": [], "level": "SUSPICIOUS", "reasons": ["The mail""", TestName = "BrokenOffJson")]
     [TestCase("""{"error": "The request could not be processed."}""", TestName = "AnErrorAsJson")]
-    [TestCase("""{"level": "TRUSTED", "reasons": ["The sender is known."]}""", TestName = "ALevelNobodyKnows")]
-    [TestCase("""{"level": "3", "reasons": ["The sender is known."]}""", TestName = "ANumberForALevel")]
-    [TestCase("""{"level": "NO_WARNING_SIGNS"}""", TestName = "NoReasons")]
-    [TestCase("""{"level": "NO_WARNING_SIGNS", "reasons": [null, "  "]}""", TestName = "OnlyEmptyReasons")]
+    [TestCase("""{"signs": [], "level": "TRUSTED", "reasons": ["The sender is known."]}""", TestName = "ALevelNobodyKnows")]
+    [TestCase("""{"signs": [], "level": "3", "reasons": ["The sender is known."]}""", TestName = "ANumberForALevel")]
+    [TestCase("""{"signs": [], "level": "NO_WARNING_SIGNS"}""", TestName = "NoReasons")]
+    [TestCase("""{"signs": [], "level": "NO_WARNING_SIGNS", "reasons": [null, "  "]}""", TestName = "OnlyEmptyReasons")]
+    [TestCase("""{"level": "NO_WARNING_SIGNS", "reasons": ["The sender is known."]}""", TestName = "NoListOfSigns")]
     public void AnUnusableAnswerRatesNothing(string answer)
     {
-        var result = MailTrustOperation.ReadAnswer(answer);
+        var result = MailTrustOperation.ReadAnswer(answer, STRANGER);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.IsAnswered, Is.False);
             Assert.That(result.Level, Is.Null);
             Assert.That(result.Issue, Is.Not.Empty);
+        }
+    }
+
+    /// <summary>
+    /// A model found a demand for bank statements, a promised payout for today, and the name of somebody else in an unasked offer of
+    /// a loan, and called it hardly any warning signs all the same.
+    /// </summary>
+    [TestCase("\"asks for sensitive data\", \"TEMPTING_OFFER\", \"ADDRESSES_SOMEBODY_ELSE\"", MailTrustLevel.HARDLY_ANY_WARNING_SIGNS, MailTrustLevel.SUSPICIOUS, TestName = "TheSignsRaiseTheLevel")]
+    [TestCase("\"ASKS_FOR_PAYMENT\", \"URGES_OR_THREATENS\"", MailTrustLevel.PROBABLY_FRAUD, MailTrustLevel.PROBABLY_FRAUD, TestName = "TheModelMayBeStricter")]
+    [TestCase("\"TEMPTING_OFFER\"", MailTrustLevel.HARDLY_ANY_WARNING_SIGNS, MailTrustLevel.HARDLY_ANY_WARNING_SIGNS, TestName = "TheModelDecidesAboutAdvertising")]
+    [TestCase("\"ASKS_FOR_PAYMENT\", \"SPELLING_MISTAKES\", \"5\", null", MailTrustLevel.UNCLEAR, MailTrustLevel.UNCLEAR, TestName = "UnknownSignsDoNotCount")]
+    public void TheLevelFollowsFromTheSigns(string signs, MailTrustLevel chosenLevel, MailTrustLevel level)
+    {
+        var result = MailTrustOperation.ReadAnswer($$"""{"signs": [{{signs}}], "reasons": ["A reason."], "level": "{{chosenLevel}}"}""", STRANGER);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.True, result.Issue);
+            Assert.That(result.Level, Is.EqualTo(level));
+        }
+    }
+
+    /// <summary>
+    /// A sign missing in the prompt is never found, and one which only the prompt knows never counts.
+    /// </summary>
+    [Test]
+    public void ThePromptExplainsExactlyTheSignsAIStudioKnows()
+    {
+        var explainedSigns = ExplainedName().Matches(MailTrustOperation.JOB_DESCRIPTION).Select(match => match.Groups["name"].Value).ToList();
+        string[] names = [..Enum.GetNames<MailContentSign>(), ..Enum.GetNames<MailTrustLevel>()];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(explainedSigns, Is.EquivalentTo(names));
+            Assert.That(names, Has.All.Matches<string>(name => MailTrustOperation.JOB_DESCRIPTION[MailTrustOperation.JOB_DESCRIPTION.IndexOf("$schema", StringComparison.Ordinal)..].Contains($"\"{name}\"")), "The schema names them as well.");
         }
     }
 
@@ -91,6 +129,25 @@ public sealed class MailTrustAnswerTests
         }
     }
 
+    /// <summary>
+    /// Without this hint, a model took nearly every urgent mail of a colleague for suspicious.
+    /// </summary>
+    [TestCase(MailAuthenticity.CONFIRMED, true, true)]
+    [TestCase(MailAuthenticity.UNKNOWN, true, true)]
+    [TestCase(MailAuthenticity.FAILED, true, false, Description = "Somebody else may have written under this address.")]
+    [TestCase(MailAuthenticity.CONFIRMED, false, false)]
+    [TestCase(MailAuthenticity.CONFIRMED, null, false)]
+    public void TheModelHearsWhenTheUserKnowsTheSender(MailAuthenticity authenticity, bool? wroteToSender, bool isKnown)
+    {
+        var facts = STRANGER with { Authenticity = authenticity, WroteToSender = wroteToSender };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(facts.IsSenderKnown, Is.EqualTo(isKnown));
+            Assert.That(MailTrustFindings.Describe(facts)["user_wrote_to_sender_before"]!.GetValue<string>().Contains("knows the sender"), Is.EqualTo(isKnown));
+        }
+    }
+
     [TestCaseSource(nameof(SignalKinds))]
     public void EverySignalIsDescribedForTheModel(MailTrustSignalKind kind)
     {
@@ -100,4 +157,7 @@ public sealed class MailTrustAnswerTests
     }
 
     private static IEnumerable<MailTrustSignalKind> SignalKinds() => Enum.GetValues<MailTrustSignalKind>();
+
+    [GeneratedRegex("""^\s*- "(?<name>[A-Z_]+)":""", RegexOptions.Multiline)]
+    private static partial Regex ExplainedName();
 }

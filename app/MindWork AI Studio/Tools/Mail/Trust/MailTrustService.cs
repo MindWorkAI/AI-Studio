@@ -19,7 +19,8 @@ namespace AIStudio.Tools.Mail.Trust;
 /// </summary>
 /// <remarks>
 /// AI Studio first looks at the mail by itself, see MailTrustFactFinder. Then a model reads it and rates the warning signs, see
-/// MailTrustOperation. The facts limit how good the level can be, see MailTrustLimits, so a mail cannot talk its way out.
+/// MailTrustOperation. The facts and the signs the model found limit how good the level can be, see MailTrustLimits, so a mail
+/// cannot talk its way out.
 /// Nobody checks a mail unasked: the user clicks, or the model of a chat calls the tool.<br/><br/>
 ///
 /// Only what the model thought is stored, since it costs time and money. The facts are worked out anew every time: they
@@ -35,7 +36,7 @@ public sealed partial class MailTrustService(SettingsManager settingsManager, Da
     /// The version of what AI Studio asks the model. Raise it whenever older ratings no longer compare with new ones, e.g.,
     /// after a new level; all mails then count as not rated.
     /// </summary>
-    internal const int RATING_VERSION = 1;
+    internal const int RATING_VERSION = 2;
 
     /// <summary>
     /// How much of the text the model reads. What a fraud wants stands at the beginning, and long mails are mostly newsletters.

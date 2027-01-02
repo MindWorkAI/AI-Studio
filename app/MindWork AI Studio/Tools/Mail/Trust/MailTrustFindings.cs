@@ -22,7 +22,7 @@ public static class MailTrustFindings
         {
             ["sender_checked_by_mail_server"] = facts.Authenticity switch
             {
-                MailAuthenticity.CONFIRMED => "The mail server of the user confirmed that the mail comes from the domain of the sender.",
+                MailAuthenticity.CONFIRMED => "The mail server of the user confirmed that the mail comes from the domain of the sender. This says nothing about the honesty of the sender: fraudsters and senders of spam have confirmed domains of their own.",
                 MailAuthenticity.FAILED => "The mail server of the user found that the mail does not fulfill the rules of the domain of the sender. Somebody may have forged the sender. Mailing lists and forwarding cause this as well.",
                 _ => "Unknown: the mail server of the user stated nothing reliable. This is common among internal mails.",
             },
@@ -33,6 +33,7 @@ public static class MailTrustFindings
 
         description["user_wrote_to_sender_before"] = facts.WroteToSender switch
         {
+            true when facts.IsSenderKnown => "Yes, so the user knows the sender. People who know each other are often in a hurry, send attachments, and ask for payments or documents. This alone is no warning sign, unless it does not fit this sender.",
             true => "yes",
             false => "no",
             null => "Unknown: AI Studio does not know the sent mails of this mailbox.",

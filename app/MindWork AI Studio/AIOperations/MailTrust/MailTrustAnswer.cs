@@ -6,9 +6,14 @@ namespace AIStudio.AIOperations.MailTrust;
 public sealed record MailTrustAnswer
 {
     /// <summary>
+    /// The names of the MailContentSign members which the model found.
+    /// </summary>
+    public List<string?>? Signs { get; set; }
+
+    public List<string?>? Reasons { get; set; }
+
+    /// <summary>
     /// The name of a MailTrustLevel.
     /// </summary>
     public string? Level { get; set; }
-
-    public List<string?>? Reasons { get; set; }
 }

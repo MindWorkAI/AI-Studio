@@ -15,6 +15,14 @@ namespace AIStudio.Tools.Mail.Trust;
 public sealed record MailTrustFacts(MailAuthenticity Authenticity, string AuthenticationResults, bool? WroteToSender, long OtherMailsFromSender, bool IsEncrypted, IReadOnlyList<MailTrustSignal> Signals)
 {
     /// <summary>
+    /// Whether the user knows the sender, i.e., wrote to them before, and nothing speaks for somebody else using their address.
+    /// </summary>
+    /// <remarks>
+    /// When the check of the server failed, anybody may have written the mail under an address the user knows.
+    /// </remarks>
+    public bool IsSenderKnown => this.WroteToSender is true && this.Authenticity is not MailAuthenticity.FAILED;
+
+    /// <summary>
     /// The signals which the user sees as well, i.e., all but the mere hints.
     /// </summary>
     public IEnumerable<MailTrustSignal> Warnings => this.Signals.Where(signal => signal.Kind.Weight is not MailTrustSignalWeight.HINT);
