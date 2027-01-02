@@ -102,14 +102,32 @@ public sealed class CheckMailTrustToolTests
     {
         var mail = await this.mailbox.StoreAsync("prize", STRANGER, "Prize Office", subject: "You won");
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(await this.DescribeAsync(mail), Is.EqualTo($"The AI wants to check the mail '[You won]' in the mailbox '[{CheckedMailbox.NAME}]' for warning signs of a fraud. The mail is from [Prize Office <{STRANGER}>] and was received on [01/01/2027 12:00]. AI Studio sends the mail to the model '[test-model]' of the provider '[Instance 1]', which rates it."));
-            Assert.That(await this.DescribeAsync(mail, hidesIdentity: true), Does.EndWith("AI Studio sends the mail to an AI model, which rates it."), "Most often, it is the model whose name nobody may learn.");
-        }
+        Assert.That(await this.DescribeAsync(mail), Is.EqualTo($"The AI wants to check the mail '[You won]' in the mailbox '[{CheckedMailbox.NAME}]' for warning signs of a fraud. The mail is from [Prize Office <{STRANGER}>] and was received on [01/01/2027 12:00]. AI Studio sends the mail to the model '[test-model]' of the provider '[Instance 1]', which rates it."));
 
         this.mailbox.Settings.ConfigurationData.Providers.Clear();
         Assert.That(await this.DescribeAsync(mail), Does.EndWith("and sends the mail nowhere."));
+    }
+
+    /// <summary>
+    /// The model which answers would otherwise give itself away by rating the mail.
+    /// </summary>
+    [Test]
+    public async Task WhileComparingModelsBlindlyAnotherProviderRatesTheMail()
+    {
+        const string ANSWERING_PROVIDER_ID = "22222222-2222-2222-2222-222222222222";
+        this.mailbox.AddProvider(ANSWERING_PROVIDER_ID, LLMProviders.SELF_HOSTED);
+        var mail = await this.mailbox.StoreAsync("prize", STRANGER);
+        var open = new ProviderOfTheChat(ANSWERING_PROVIDER_ID);
+        var blind = new ProviderOfTheChat(ANSWERING_PROVIDER_ID) { HidesIdentity = true };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await this.DescribeAsync(mail, open), Does.Contain("of the provider '[Instance 2]'"));
+            Assert.That(await this.DescribeAsync(mail, blind), Does.Contain("of the provider '[Instance 1]'"));
+        }
+
+        await this.RunAsync(mail, blind);
+        Assert.That((await this.mailbox.ReadKnownAsync(mail))!.Rating!.ProviderName, Is.EqualTo("Instance 1"));
     }
 
     [Test]
@@ -127,23 +145,19 @@ public sealed class CheckMailTrustToolTests
     }
 
     [Test]
-    public async Task AFailingProviderIsQuotedUnlessNobodyMayKnowIt()
+    public async Task AFailingProviderIsQuoted()
     {
         this.mailbox.Answer = static () => throw new ProviderRequestException(ProviderRequestFailureReason.TOO_MANY_REQUESTS, $"Instance 1 is overloaded: {CheckedMailbox.SUSPICIOUS_PASSAGE}");
         var mail = await this.mailbox.StoreAsync("prize", STRANGER);
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(Issues((await this.RunAsync(mail)).JsonContent!.AsObject()).First(), Is.EqualTo($"The AI model which was to rate this mail failed, so nobody rated its content: Instance 1 is overloaded: {FakeRuntime.REDACTION_MARKER}"));
-            Assert.That(Issues((await this.RunAsync(mail, hidesIdentity: true)).JsonContent!.AsObject()).First(), Is.EqualTo("The AI model which was to rate this mail failed, so nobody rated its content."));
-        }
+        Assert.That(Issues((await this.RunAsync(mail)).JsonContent!.AsObject()).First(), Is.EqualTo($"The AI model which was to rate this mail failed, so nobody rated its content: Instance 1 is overloaded: {FakeRuntime.REDACTION_MARKER}"));
     }
 
     [Test]
     public async Task WhatNobodyHasToCheckIsRefusedBeforeAnybodyIsAsked()
     {
         var sent = await this.mailbox.StoreAsync("own", "john@home.example", to: "jane@partner.example", folders: [CheckedMailbox.SENT]);
-        var context = this.DescriptionContext(hidesIdentity: false);
+        var context = this.DescriptionContext(new NoProvider());
 
         using (Assert.EnterMultipleScope())
         {
@@ -169,23 +183,23 @@ public sealed class CheckMailTrustToolTests
         Assert.That(this.tool.IsAvailable, Is.False, "Without the previews, the tool does not exist.");
     }
 
-    private async Task<string> DescribeAsync(SourceMailLocation mail, bool hidesIdentity = false) => Show(await this.tool.DescribeCallAsync(Arguments(ArgumentsFor(mail)), this.DescriptionContext(hidesIdentity)));
+    private async Task<string> DescribeAsync(SourceMailLocation mail, IProvider? provider = null) => Show(await this.tool.DescribeCallAsync(Arguments(ArgumentsFor(mail)), this.DescriptionContext(provider ?? new NoProvider())));
 
-    private ToolCallDescriptionContext DescriptionContext(bool hidesIdentity) => new()
+    private ToolCallDescriptionContext DescriptionContext(IProvider provider) => new()
     {
         SettingsManager = this.mailbox.Settings,
         ChatThread = new ChatThread(),
-        Provider = new NoProvider { HidesIdentity = hidesIdentity },
+        Provider = provider,
         ProviderConfidence = ConfidenceLevel.HIGH,
         SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal),
         TimeZone = TimeZoneInfo.Utc,
     };
 
-    private Task<ToolExecutionResult> RunAsync(SourceMailLocation mail, bool hidesIdentity = false) => this.tool.ExecuteAsync(Arguments(ArgumentsFor(mail)), new ToolExecutionContext
+    private Task<ToolExecutionResult> RunAsync(SourceMailLocation mail, IProvider? provider = null) => this.tool.ExecuteAsync(Arguments(ArgumentsFor(mail)), new ToolExecutionContext
     {
         Definition = this.tool.GetDefinition(),
         ChatThread = new ChatThread(),
-        Provider = new NoProvider { HidesIdentity = hidesIdentity },
+        Provider = provider ?? new NoProvider(),
         ProviderConfidence = ConfidenceLevel.HIGH,
         SettingsManager = this.mailbox.Settings,
         SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal),
@@ -194,4 +208,9 @@ public sealed class CheckMailTrustToolTests
     private static string ArgumentsFor(SourceMailLocation mail) => $$"""{"mail_id":"{{mail.MailId}}"}""";
 
     private static IEnumerable<string> Issues(JsonObject json) => json["issues"]!.AsArray().Select(issue => issue!.GetValue<string>());
+
+    private sealed class ProviderOfTheChat(string providerId) : NoProvider, IProvider
+    {
+        string IProvider.ConfiguredProviderId => providerId;
+    }
 }

@@ -108,7 +108,7 @@ public sealed class CheckMailTrustTool(SettingsManager settingsManager, MailboxR
             MailCallSentences.DescribeOrigin(reading.Summary, context.TimeZone),
             (await trustService.ReadKnownAsync([mail], token)).ContainsKey(mail)
                 ? new(TB("The mail was checked before, so AI Studio sends it to no AI model."))
-                : DescribeRecipient(trustService.PreviewProvider(context.Provider.ConfiguredProviderId, reading.Mailbox), context.Provider.HidesIdentity)
+                : DescribeRecipient(trustService.PreviewProvider(FallbackProviderOf(context.Provider), reading.Mailbox))
         ]);
     }
 
@@ -116,28 +116,33 @@ public sealed class CheckMailTrustTool(SettingsManager settingsManager, MailboxR
     /// Tells who would read the mail.
     /// </summary>
     /// <param name="choice">The provider which would rate it.</param>
-    /// <param name="hidesModelIdentity">Whether nobody may learn which model answers in the chat. Often, the same one rates the mail.</param>
-    private static ToolCallSentence DescribeRecipient(AIOperationProviderChoice choice, bool hidesModelIdentity) => choice.HasProvider switch
-    {
-        false => new(TB("None of the configured AI models may read the mail, so AI Studio checks only the sender, the links, and the attachments, and sends the mail nowhere.")),
-        true when hidesModelIdentity => new(TB("AI Studio sends the mail to an AI model, which rates it.")),
-        _ => new(TB("AI Studio sends the mail to the model '{0}' of the provider '{1}', which rates it."), [ToolCallValue.Of(choice.Provider.Model.ToString()), ToolCallValue.Of(choice.Provider.InstanceName)]),
-    };
+    private static ToolCallSentence DescribeRecipient(AIOperationProviderChoice choice) => choice.HasProvider
+        ? new(TB("AI Studio sends the mail to the model '{0}' of the provider '{1}', which rates it."), [ToolCallValue.Of(choice.Provider.Model.ToString()), ToolCallValue.Of(choice.Provider.InstanceName)])
+        : new(TB("None of the configured AI models may read the mail, so AI Studio checks only the sender, the links, and the attachments, and sends the mail nowhere."));
+
+    /// <summary>
+    /// The provider of the chat, which rates the mail unless the user picked another one for that.
+    /// </summary>
+    /// <remarks>
+    /// While somebody compares models blindly, it is none. The confirmation and the rating, which stays with the mail, name the
+    /// model, so they would give away which one answers. All models then work with the rating of the same one as well.
+    /// </remarks>
+    /// <param name="provider">The provider the call came from.</param>
+    /// <returns>Its ID, or null when nobody may learn it.</returns>
+    private static string? FallbackProviderOf(IProvider provider) => provider.HidesIdentity ? null : provider.ConfiguredProviderId;
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var reading = await this.FindMailAsync(arguments, context.ProviderConfidence, token);
         var mailbox = reading.Mailbox;
         await using var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope);
-        var outcome = await trustService.CheckAsync(new(mailbox.Id, reading.Summary.MailId), context.Provider.ConfiguredProviderId, true, reportingScope, token);
+        var outcome = await trustService.CheckAsync(new(mailbox.Id, reading.Summary.MailId), FallbackProviderOf(context.Provider), true, reportingScope, token);
 
         // The mail was there a moment ago, so it left the mailbox meanwhile:
         if (outcome.Assessment is not { } assessment)
             throw RequestedMail.NotFound();
 
-        // The message of the provider names it:
-        var providerMessage = context.Provider.HidesIdentity ? string.Empty : outcome.ProviderMessage;
-        var result = await this.DescribeAsync(reading, assessment, outcome.Issue, providerMessage, TimeZoneInfo.Local, reportingScope);
+        var result = await this.DescribeAsync(reading, assessment, outcome.Issue, outcome.ProviderMessage, TimeZoneInfo.Local, reportingScope);
         logger.LogInformation("The model had a mail checked for warning signs. ToolCallId={ToolCallId}, MailboxId={MailboxId}, Level={Level}, Issue={Issue}", context.ToolCallId, mailbox.Id, assessment.Level, outcome.Issue);
 
         var requirements = MailToolResults.GetRequirements([mailbox], context.MinimumProviderConfidence, settingsManager.ConfigurationData.MailboxSettings.MinimumOutboundDataRestriction);
