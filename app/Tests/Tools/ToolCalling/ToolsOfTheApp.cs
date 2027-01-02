@@ -56,6 +56,7 @@ internal static class ToolsOfTheApp
             new AskAboutAttachedImageTool(null!, null!, null!, NullLogger<AskAboutAttachedImageTool>.Instance),
             new SearchMailsTool(settingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance),
             new ReadMailTool(settingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance),
+            new CheckMailTrustTool(settingsManager, retrievalService, null!, null!, NullLogger<CheckMailTrustTool>.Instance),
             new CountMailsTool(settingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
             new ListMailFoldersTool(settingsManager, retrievalService, null!, null!, NullLogger<ListMailFoldersTool>.Instance),
             new MarkMailsTool(settingsManager, retrievalService, null!, NullLogger<MarkMailsTool>.Instance),

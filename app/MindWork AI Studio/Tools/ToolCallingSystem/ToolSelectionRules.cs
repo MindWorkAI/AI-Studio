@@ -18,6 +18,7 @@ public static class ToolSelectionRules
     public const string ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID = "ask_about_attached_image";
     public const string SEARCH_MAILS_TOOL_ID = "search_mails";
     public const string READ_MAIL_TOOL_ID = "read_mail";
+    public const string CHECK_MAIL_TRUST_TOOL_ID = "check_mail_trust";
     public const string COUNT_MAILS_TOOL_ID = "count_mails";
     public const string LIST_MAIL_FOLDERS_TOOL_ID = "list_mail_folders";
     public const string MAILBOXES_COLLECTION_ID = "mailboxes";
@@ -135,8 +136,8 @@ public static class ToolSelectionRules
     /// The tools which a model soon needs together with another one, by the ID of that other tool.
     /// </summary>
     /// <remarks>
-    /// Whoever finds a paper goes on to read it, and a paper names others to look for. Whoever moves mails needs the full
-    /// path of a folder, while the user named only its last part. Whoever looks up a formula mostly puts numbers into it,
+    /// Whoever finds a paper goes on to read it, and a paper names others to look for. Whoever checks a mail has to find it
+    /// first. Whoever moves mails needs the full path of a folder, while the user named only its last part. Whoever looks up a formula mostly puts numbers into it,
     /// while a calculation needs no formula from the book. Whoever judges a loan or an investment needs its formulas, too,
     /// such as the one for the payment of the loan. Wherever the one tool is selected, the other one is as
     /// well, as part of the same collection or of the one which comes along. So this only saves the model a second search
@@ -146,6 +147,7 @@ public static class ToolSelectionRules
     {
         [SEARCH_LITERATURE_TOOL_ID] = READ_PAPER_TOOL_ID,
         [READ_PAPER_TOOL_ID] = SEARCH_LITERATURE_TOOL_ID,
+        [CHECK_MAIL_TRUST_TOOL_ID] = SEARCH_MAILS_TOOL_ID,
         [MOVE_MAILS_TOOL_ID] = LIST_MAIL_FOLDERS_TOOL_ID,
         [LOOK_UP_FORMULA_TOOL_ID] = CALCULATE_TOOL_ID,
         [FINANCIAL_MATHEMATICS_TOOL_ID] = LOOK_UP_FORMULA_TOOL_ID,

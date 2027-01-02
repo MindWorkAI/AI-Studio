@@ -239,7 +239,8 @@ public sealed partial class MailTrustService(SettingsManager settingsManager, Da
     /// The server put it among the sent mails or the drafts. The folders in which a server only repeats the mails of other
     /// folders say nothing. A mail which also lies anywhere else arrived there: the user may have sent it to themselves.
     /// </remarks>
-    private static bool IsFromUser(MailReading reading)
+    /// <param name="reading">The mail.</param>
+    internal static bool IsFromUser(MailReading reading)
     {
         var specialUses = reading.MailboxFolders
             .Where(folder => reading.Mail.Locations.Any(location => location.FolderPath == folder.Path))

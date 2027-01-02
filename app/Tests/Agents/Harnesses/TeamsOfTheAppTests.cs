@@ -122,7 +122,7 @@ public sealed class TeamsOfTheAppTests
 
         yield return Without("mathematics", computing, []);
         yield return Without("all computing", [..computing, ..business], ["calculation"]);
-        yield return Without("mailboxes", [ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID, ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID], ["processing"]);
+        yield return Without("mailboxes", [ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.CHECK_MAIL_TRUST_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID, ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID], ["processing"]);
         yield return Without("the web", [ToolSelectionRules.WEB_SEARCH_TOOL_ID, ToolSelectionRules.READ_WEB_PAGE_TOOL_ID], []);
         yield return Without("everything", [..AgentToolCatalog.RIGHTS_BY_TOOL_ID.Keys], ["research", "calculation", "processing"]);
     }

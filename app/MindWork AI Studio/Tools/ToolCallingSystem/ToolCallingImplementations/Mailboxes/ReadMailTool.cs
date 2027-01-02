@@ -31,7 +31,6 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
 
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(ReadMailTool).Namespace, nameof(ReadMailTool));
 
-    private const string MAIL_ID_ARGUMENT = "mail_id";
     private const string ATTACHMENT_ARGUMENT = "attachment";
     private const string INCLUDE_HEADERS_ARGUMENT = "include_headers";
     private const string PAGE_ARGUMENT = "page";
@@ -79,7 +78,7 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
             Name = ToolSelectionRules.READ_MAIL_TOOL_ID,
             DescriptionForLLM = "Read a mail of the user which search_mails found, by its mail_id: its header, its text, the list of its attachments, and on request one of the attachments or the complete header block. Everything comes from the local index of the mailboxes. A long text comes in pages.",
             Parameters = ToolParameterSchemaBuilder.Create()
-                .RequiredString(MAIL_ID_ARGUMENT, "The mail_id of the mail, exactly as a result of search_mails shows it.")
+                .RequiredString(RequestedMail.MAIL_ID_ARGUMENT, "The mail_id of the mail, exactly as a result of search_mails shows it.")
                 .OptionalInteger(ATTACHMENT_ARGUMENT, "Optional number of an attachment, as the attachments of this mail are numbered, to read that attachment instead of the text of the mail.")
                 .OptionalBoolean(INCLUDE_HEADERS_ARGUMENT, "Optional: true to get the complete header block of the mail as well, e.g., to judge where it really came from. It is long, so leave it out otherwise.")
                 .OptionalInteger(PAGE_ARGUMENT, "Optional page of the text, starting at 1.")
@@ -124,7 +123,7 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     {
         this.CheckMailboxes(context.ProviderConfidence);
         var request = ReadRequest(arguments);
-        return DescribeReading(await this.FindMailAsync(context.ProviderConfidence, request, token), request, context.TimeZone);
+        return DescribeReading(await RequestedMail.FindAsync(retrievalService, context.ProviderConfidence, request.MailId, token), request, context.TimeZone);
     }
 
     /// <summary>
@@ -143,18 +142,6 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     }
 
     /// <summary>
-    /// Finds the mail to read in the mailboxes the chat may read.
-    /// </summary>
-    /// <param name="providerConfidence">The confidence of the provider the call came from.</param>
-    /// <param name="request">The reading, as ReadRequest read it.</param>
-    /// <param name="token">The cancellation token.</param>
-    /// <returns>The mail.</returns>
-    /// <exception cref="ArgumentException">None of these mailboxes holds the mail.</exception>
-    private async Task<MailReading> FindMailAsync(ConfidenceLevel providerConfidence, ReadMailRequest request, CancellationToken token) =>
-        await retrievalService.ReadAsync(providerConfidence, request.MailId, token)
-            ?? throw new ArgumentException($"Argument '{MAIL_ID_ARGUMENT}' names no mail in the mailboxes you may read. Take the mail_id from a result of search_mails. A mail which was deleted, or moved out of the folders AI Studio indexes, cannot be read any more.");
-
-    /// <summary>
     /// Says what reading a mail is about to do, for the user who confirms it.
     /// </summary>
     /// <param name="reading">The mail.</param>
@@ -167,16 +154,12 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
         _ = CheckPage(request, TextOf(part));
 
         var mailbox = ToolCallValue.Of(reading.Mailbox.Name);
-        var received = MailCallSentences.DateAndTime(reading.Summary.ReceivedAtUtc, timeZone);
-        var sender = reading.Summary.Addresses.FirstOrDefault(address => address.Role is MailAddressRole.FROM);
         List<ToolCallSentence> sentences =
         [
             string.IsNullOrWhiteSpace(reading.Summary.Subject)
                 ? new(TB("The AI wants to read a mail without a subject in the mailbox '{0}'."), [mailbox])
                 : new(TB("The AI wants to read the mail '{0}' in the mailbox '{1}'."), [ToolCallValue.Of(reading.Summary.Subject), mailbox]),
-            sender is null
-                ? new(TB("The mail was received on {0}."), [received])
-                : new(TB("The mail is from {0} and was received on {1}."), [ToolCallValue.Of(MailToolResults.FormatAddress(sender)), received])
+            MailCallSentences.DescribeOrigin(reading.Summary, timeZone)
         ];
 
         if (request.AttachmentNumber is { } attachmentNumber)
@@ -197,7 +180,7 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     {
         this.CheckMailboxes(context.ProviderConfidence);
         var request = ReadRequest(arguments);
-        var reading = await this.FindMailAsync(context.ProviderConfidence, request, token);
+        var reading = await RequestedMail.FindAsync(retrievalService, context.ProviderConfidence, request.MailId, token);
         var part = SelectPart(reading.Mail, request.AttachmentNumber);
         var partText = TextOf(part);
         var lastPage = CheckPage(request, partText);
@@ -233,7 +216,7 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     /// <returns>The reading to do.</returns>
     /// <exception cref="ArgumentException">An argument is wrong, with a message for the model to correct it by.</exception>
     internal static ReadMailRequest ReadRequest(JsonElement arguments) => new(
-        MailToolArguments.ParseMailId($"Argument '{MAIL_ID_ARGUMENT}'", ToolArgumentReader.ReadRequiredString(arguments, MAIL_ID_ARGUMENT)),
+        RequestedMail.ReadId(arguments),
         ToolArgumentReader.ReadOptionalPositiveInt(arguments, ATTACHMENT_ARGUMENT, "to read the text of the mail"),
         ToolArgumentReader.ReadOptionalBoolean(arguments, INCLUDE_HEADERS_ARGUMENT, "to read the mail without its complete header block") ?? false,
         ToolArgumentReader.ReadOptionalPositiveInt(arguments, PAGE_ARGUMENT, "to get the first page") ?? 1);

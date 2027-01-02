@@ -33,6 +33,11 @@ public sealed class MailboxRetrievalService(SettingsManager settingsManager, Dat
     private const int CHUNKS_PER_MAIL = 4;
 
     /// <summary>
+    /// Opens the index. The tests bring one of their own.
+    /// </summary>
+    internal Func<CancellationToken, Task<IndexStoreClient>> OpenIndexAsync { get; init; } = token => databaseClientProvider.GetIndexStoreAsync(token);
+
+    /// <summary>
     /// Whether mailboxes exist in this installation right now: both of their previews are switched on.
     /// </summary>
     /// <remarks>
@@ -97,7 +102,7 @@ public sealed class MailboxRetrievalService(SettingsManager settingsManager, Dat
         var mailbox = this.RequireReadableMailbox(mailboxId, chatProviderConfidence);
         try
         {
-            var indexStore = await databaseClientProvider.GetIndexStoreAsync(token);
+            var indexStore = await this.OpenIndexAsync(token);
             if (!indexStore.IsAvailable)
             {
                 logger.LogWarning("Cannot tell how far the index of mailbox '{MailboxName}' ({MailboxId}) reaches, because local RAG index '{DatabaseName}' is unavailable.", mailbox.Name, mailbox.Id, indexStore.Name);
@@ -166,7 +171,7 @@ public sealed class MailboxRetrievalService(SettingsManager settingsManager, Dat
         var byRelevance = !string.IsNullOrWhiteSpace(query);
         try
         {
-            var indexStore = await databaseClientProvider.GetIndexStoreAsync(token);
+            var indexStore = await this.OpenIndexAsync(token);
             if (!indexStore.IsAvailable)
             {
                 logger.LogWarning("Skipping the search of mailbox '{MailboxName}' ({MailboxId}) because local RAG index '{DatabaseName}' is unavailable.", mailbox.Name, mailbox.Id, indexStore.Name);
@@ -312,7 +317,7 @@ public sealed class MailboxRetrievalService(SettingsManager settingsManager, Dat
 
         try
         {
-            var indexStore = await databaseClientProvider.GetIndexStoreAsync(token);
+            var indexStore = await this.OpenIndexAsync(token);
             if (!indexStore.IsAvailable)
             {
                 logger.LogWarning("Skipping the count of mailbox '{MailboxName}' ({MailboxId}) because local RAG index '{DatabaseName}' is unavailable.", mailbox.Name, mailbox.Id, indexStore.Name);
@@ -352,7 +357,7 @@ public sealed class MailboxRetrievalService(SettingsManager settingsManager, Dat
         if (mailboxes.Count == 0)
             return null;
 
-        var indexStore = await databaseClientProvider.GetIndexStoreAsync(token);
+        var indexStore = await this.OpenIndexAsync(token);
         if (!indexStore.IsAvailable)
             throw new InvalidOperationException($"No mail can be read, because local RAG index '{indexStore.Name}' is unavailable.");
 

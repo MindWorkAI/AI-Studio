@@ -1,4 +1,5 @@
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Databases.IndexStore;
 using AIStudio.Tools.Mail;
 using AIStudio.Tools.PluginSystem;
 
@@ -19,6 +20,19 @@ internal static class MailCallSentences
     /// The names of the mailboxes, as the user gave them.
     /// </summary>
     public static ToolCallValue Mailboxes(IReadOnlyList<DataSourceMailbox> mailboxes) => ToolCallValue.List([..mailboxes.Select(mailbox => mailbox.Name)]);
+
+    /// <summary>
+    /// Says who sent a mail, and when it arrived.
+    /// </summary>
+    /// <param name="mail">The mail.</param>
+    /// <param name="timeZone">The time zone of the user, in which the point in time is shown.</param>
+    public static ToolCallSentence DescribeOrigin(MailSummary mail, TimeZoneInfo timeZone)
+    {
+        var received = DateAndTime(mail.ReceivedAtUtc, timeZone);
+        return mail.Addresses.FirstOrDefault(address => address.Role is MailAddressRole.FROM) is { } sender
+            ? new(TB("The mail is from {0} and was received on {1}."), [ToolCallValue.Of(MailToolResults.FormatAddress(sender)), received])
+            : new(TB("The mail was received on {0}."), [received]);
+    }
 
     /// <summary>
     /// One sentence for each condition the mails have to meet, none without any condition.

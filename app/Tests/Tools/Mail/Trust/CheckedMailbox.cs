@@ -58,7 +58,8 @@ internal sealed class CheckedMailbox : IAsyncDisposable
         this.Settings = new(NullLogger<SettingsManager>.Instance, this.rustService);
         this.Settings.ConfigurationData.App.LanguageBehavior = LangBehavior.MANUAL;
         this.Settings.ConfigurationData.App.EnabledPreviewFeatures = [PreviewFeatures.PRE_RAG_2024, PreviewFeatures.PRE_MAILBOXES_2026];
-        this.Settings.ConfigurationData.Mailboxes = [new DataSourceMailbox { Id = ID, Name = NAME, Username = "john@home.example", Host = "imap.home.example", ConfidenceLevel = ConfidenceLevel.MEDIUM }];
+        this.Settings.ConfigurationData.Mailboxes = [new DataSourceMailbox { Id = ID, Name = NAME, Username = "john@home.example", Host = "imap.home.example", ConfidenceLevel = ConfidenceLevel.MEDIUM, EmbeddingId = MailboxSync.EmbeddingProvider.Id }];
+        this.Settings.ConfigurationData.EmbeddingProviders = [MailboxSync.EmbeddingProvider];
         this.AddProvider(PROVIDER_ID, LLMProviders.SELF_HOSTED);
 
         this.GuardService = new(this.rustService, this.Settings, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
@@ -68,6 +69,8 @@ internal sealed class CheckedMailbox : IAsyncDisposable
             OpenIndexAsync = _ => Task.FromResult<IndexStoreClient>(this.store.Client),
             KnowledgeReader = new(this.Clock),
         };
+
+        this.RetrievalService = new(this.Settings, this.databaseClientProvider, null!, NullLogger<MailboxRetrievalService>.Instance) { OpenIndexAsync = _ => Task.FromResult<IndexStoreClient>(this.store.Client) };
     }
 
     public SettingsManager Settings { get; }
@@ -77,6 +80,11 @@ internal sealed class CheckedMailbox : IAsyncDisposable
     public PlayedAIOperation<MailTrustRequest, MailTrustResult> Operation { get; }
 
     public MailTrustService Service { get; }
+
+    /// <summary>
+    /// Reads the mails for the tools. It cannot search.
+    /// </summary>
+    public MailboxRetrievalService RetrievalService { get; }
 
     public ServiceLog Log { get; } = new();
 

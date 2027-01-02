@@ -2104,8 +2104,8 @@ CONFIG["SETTINGS"] = {}
 -- The ID of a tool in a collection stands for its whole collection: naming it switches off the
 -- whole collection or sets its confidence, and of several levels set for a collection and its
 -- tools, the highest applies.
--- Collection IDs include: mailboxes (search_mails, read_mail, count_mails, and list_mail_folders;
--- while the mailbox preview is enabled), mailbox_changes (mark_mails, move_mails, delete_mails,
+-- Collection IDs include: mailboxes (search_mails, read_mail, check_mail_trust, count_mails, and
+-- list_mail_folders; while the mailbox preview is enabled), mailbox_changes (mark_mails, move_mails, delete_mails,
 -- create_mail_folder, and rename_mail_folder; under the same condition), mathematics (calculate,
 -- compute_symbolically, linear_algebra, and look_up_formula), business_mathematics
 -- (financial_mathematics, amortization_schedule, and depreciation_schedule),
