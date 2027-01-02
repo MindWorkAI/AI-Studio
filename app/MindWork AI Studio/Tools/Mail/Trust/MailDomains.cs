@@ -16,7 +16,7 @@ public static class MailDomains
     /// <remarks>
     /// The full list of such endings has thousands of entries and changes every week. AI Studio loads nothing for a check,
     /// so it knows only the common ones. An ending it does not know makes two owners look like one, which costs a warning
-    /// sign, but raises no false alarm.
+    /// sign, but raises no false alarm. Where it would confirm a stranger, MailAuthenticationReader compares by itself.
     /// </remarks>
     private static readonly FrozenSet<string> SECOND_LEVEL_ENDINGS = new[]
     {
