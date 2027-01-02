@@ -15,6 +15,7 @@ tools:
 - search_in_file: READS_PRIVATE_CONTENT
 - search_mails: READS_PRIVATE_CONTENT
 - read_mail: READS_PRIVATE_CONTENT
+- check_mail_trust: READS_PRIVATE_CONTENT
 - count_mails: READS_PRIVATE_CONTENT
 - list_mail_folders: READS_PRIVATE_CONTENT
 
@@ -90,6 +91,7 @@ works only with one of: search_mails
 tools:
 - search_mails: READS_PRIVATE_CONTENT
 - read_mail: READS_PRIVATE_CONTENT
+- check_mail_trust: READS_PRIVATE_CONTENT
 - count_mails: READS_PRIVATE_CONTENT
 - list_mail_folders: READS_PRIVATE_CONTENT
 - mark_mails: READS_PRIVATE_CONTENT, CHANGES_CONTENT

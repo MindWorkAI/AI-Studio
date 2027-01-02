@@ -1,5 +1,6 @@
 using AIStudio.Dialogs;
 using AIStudio.Tools.Mail;
+using AIStudio.Tools.Mail.Trust;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
@@ -38,6 +39,12 @@ public partial class SourcesList : MSGComponentBase
     [Parameter]
     public IReadOnlyList<SourcePassage> Passages { get; set; } = [];
 
+    /// <summary>
+    /// Gives the ID of the provider of the chat, which checks a mail for warning signs unless the user picked another one for that. Null where there is no chat.
+    /// </summary>
+    [Parameter]
+    public Func<string?>? ChatProviderIdFunc { get; set; }
+
     [Inject]
     private RustService RustService { get; init; } = null!;
 
@@ -54,6 +61,9 @@ public partial class SourcesList : MSGComponentBase
     private MailMarkingReader MailMarkingReader { get; init; } = null!;
 
     [Inject]
+    private MailTrustService MailTrustService { get; init; } = null!;
+
+    [Inject]
     private ILogger<SourcesList> Logger { get; init; } = null!;
 
     private readonly CancellationTokenSource disposal = new();
@@ -63,7 +73,7 @@ public partial class SourcesList : MSGComponentBase
     private readonly List<SourceEntryGroup> groups = [];
 
     /// <summary>
-    /// The mails whose markings were asked for, whatever the answer was.
+    /// The mails whose markings and ratings were asked for, whatever the answer was.
     /// </summary>
     private readonly HashSet<SourceMailLocation> askedMails = [];
 
@@ -71,6 +81,11 @@ public partial class SourcesList : MSGComponentBase
     /// How the sender marked the mails, and whether they are encrypted. A mail without any marking is missing.
     /// </summary>
     private readonly Dictionary<SourceMailLocation, MailMarking> mailMarkings = [];
+
+    /// <summary>
+    /// What is known about the warning signs of the mails. A mail which nobody checked is missing.
+    /// </summary>
+    private readonly Dictionary<SourceMailLocation, MailTrustAssessment> mailAssessments = [];
 
     private ElementReference listElement;
 
@@ -90,18 +105,28 @@ public partial class SourcesList : MSGComponentBase
     {
         this.disposalToken = this.disposal.Token;
         await base.OnInitializedAsync();
+        this.ApplyFilters([], [ Event.MAIL_TRUST_RATED ]);
     }
 
     protected override async Task OnParametersSetAsync()
     {
         this.RebuildGroups();
         await base.OnParametersSetAsync();
-        await this.ReadMailMarkingsAsync();
+        await this.ReadAboutNewMailsAsync();
     }
 
     #endregion
 
     #region Overrides of MSGComponentBase
+
+    protected override async Task ProcessIncomingMessage<T>(ComponentBase? sendingComponent, Event triggeredEvent, T? data) where T : default
+    {
+        if (triggeredEvent is not Event.MAIL_TRUST_RATED || data is not SourceMailLocation ratedMail || !this.askedMails.Contains(ratedMail))
+            return;
+
+        await this.ReadMailAssessmentsAsync([ratedMail]);
+        this.StateHasChanged();
+    }
 
     protected override void DisposeResources()
     {
@@ -149,18 +174,25 @@ public partial class SourcesList : MSGComponentBase
     }
 
     /// <summary>
-    /// Reads the markings of the mails which are new in the list.
+    /// Reads how the mails which are new in the list are marked and rated.
     /// </summary>
     /// <remarks>
     /// Once for each mail, whatever the answer is: while an answer streams, this runs for every chunk, and a list without
-    /// new mails asks nothing. The list shows without the markings until they are there.
+    /// new mails asks nothing. The list shows without both until they are there. The markings come first, since they are read faster.
     /// </remarks>
-    private async Task ReadMailMarkingsAsync()
+    private async Task ReadAboutNewMailsAsync()
     {
         var newMails = this.groups.SelectMany(group => group.Entries).Select(entry => entry.Mail).OfType<SourceMailLocation>().Where(this.askedMails.Add).ToList();
         if (newMails.Count is 0)
             return;
 
+        await this.ReadMailMarkingsAsync(newMails);
+        this.StateHasChanged();
+        await this.ReadMailAssessmentsAsync(newMails);
+    }
+
+    private async Task ReadMailMarkingsAsync(IReadOnlyList<SourceMailLocation> newMails)
+    {
         try
         {
             foreach (var (mail, marking) in await this.MailMarkingReader.ReadAsync(newMails, this.disposalToken))
@@ -176,6 +208,23 @@ public partial class SourcesList : MSGComponentBase
         }
     }
 
+    private async Task ReadMailAssessmentsAsync(IReadOnlyList<SourceMailLocation> mails)
+    {
+        try
+        {
+            foreach (var (mail, assessment) in await this.MailTrustService.ReadKnownAsync(mails, this.disposalToken))
+                this.mailAssessments[mail] = assessment;
+        }
+        catch (Exception) when (this.disposalToken.IsCancellationRequested)
+        {
+            // Nobody sees the list anymore.
+        }
+        catch (Exception exception)
+        {
+            this.Logger.LogWarning(exception, "Could not read the ratings of {MailCount} mails among the sources of an answer.", mails.Count);
+        }
+    }
+
     private string PassagesTooltip(SourceEntry entry) => entry.Passages.Count is 1
         ? T("Show the passage the AI received from this source")
         : string.Format(T("Show the {0} passages the AI received from this source"), entry.Passages.Count.CompactCount());
@@ -186,7 +235,7 @@ public partial class SourcesList : MSGComponentBase
 
     private async Task OpenDocument(SourceDocumentLocation document) => await document.OpenAsync(this.RustService);
 
-    private async Task ShowMail(SourceMailLocation mail) => await MailViewerDialog.OpenDialogAsync(this.DialogService, mail.MailboxId, mail.MailId);
+    private async Task ShowMail(SourceMailLocation mail) => await MailViewerDialog.OpenDialogAsync(this.DialogService, mail, this.ChatProviderIdFunc);
 
     /// <summary>
     /// Whether a page can reach the program which opens a document, see RuntimeInfoResponseExtensions.

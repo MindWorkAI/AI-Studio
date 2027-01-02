@@ -9,7 +9,7 @@
     <DialogContent>
         @if (this.loader is not null)
         {
-            <MailViewer Loader="@this.loader" OnSubjectRead="@this.ShowSubject"/>
+            <MailViewer Loader="@this.loader" Location="@this.Mail" ChatProviderIdFunc="@this.ChatProviderIdFunc" OnSubjectRead="@this.ShowSubject"/>
         }
         else if (this.isIndexUnavailable)
         {

@@ -732,6 +732,51 @@ partial class IndexStoreDbContextModelSnapshot : ModelSnapshot
             entity.ToTable("git_repositories");
         });
 
+        modelBuilder.Entity("AIStudio.Tools.Databases.IndexStore.MailTrustRatingEntity", entity =>
+        {
+            entity.Property<string>("ParentFileId")
+                .HasColumnType("TEXT")
+                .HasColumnName("parent_file_id");
+
+            entity.Property<string>("Level")
+                .IsRequired()
+                .HasColumnType("TEXT")
+                .HasColumnName("level");
+
+            entity.Property<string>("MailHash")
+                .IsRequired()
+                .HasColumnType("TEXT")
+                .HasColumnName("mail_hash");
+
+            entity.Property<string>("ModelName")
+                .IsRequired()
+                .HasColumnType("TEXT")
+                .HasColumnName("model_name");
+
+            entity.Property<string>("ProviderName")
+                .IsRequired()
+                .HasColumnType("TEXT")
+                .HasColumnName("provider_name");
+
+            entity.Property<DateTimeOffset>("RatedAtUtc")
+                .HasConversion(utcDateTimeOffsetConverter)
+                .HasColumnType("TEXT")
+                .HasColumnName("rated_at_utc");
+
+            entity.Property<int>("RatingVersion")
+                .HasColumnType("INTEGER")
+                .HasColumnName("rating_version");
+
+            entity.Property<string>("Reasons")
+                .IsRequired()
+                .HasColumnType("TEXT")
+                .HasColumnName("reasons");
+
+            entity.HasKey("ParentFileId");
+
+            entity.ToTable("mail_trust_ratings");
+        });
+
         modelBuilder.Entity("AIStudio.Tools.Databases.IndexStore.EmbeddingStateFileEntity", entity =>
         {
             entity.HasOne("AIStudio.Tools.Databases.IndexStore.EmbeddingStateDataSourceEntity", "DataSource")
@@ -844,6 +889,15 @@ partial class IndexStoreDbContextModelSnapshot : ModelSnapshot
             entity.HasOne("AIStudio.Tools.Databases.IndexStore.EmbeddingStateDataSourceEntity", null)
                 .WithMany()
                 .HasForeignKey("DataSourceId")
+                .OnDelete(DeleteBehavior.Cascade)
+                .IsRequired();
+        });
+
+        modelBuilder.Entity("AIStudio.Tools.Databases.IndexStore.MailTrustRatingEntity", entity =>
+        {
+            entity.HasOne("AIStudio.Tools.Databases.IndexStore.MailMessageEntity", null)
+                .WithOne()
+                .HasForeignKey("AIStudio.Tools.Databases.IndexStore.MailTrustRatingEntity", "ParentFileId")
                 .OnDelete(DeleteBehavior.Cascade)
                 .IsRequired();
         });

@@ -5,6 +5,7 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Databases;
 using AIStudio.Tools.Databases.IndexStore;
 using AIStudio.Tools.Mail;
+using AIStudio.Tools.Mail.Trust;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Services;
 
@@ -24,7 +25,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 /// attachments would fill a page on its own. read_mail shows the whole mail.
 /// </para>
 /// </remarks>
-internal sealed record PendingMail(DataSourceMailbox Mailbox, MailSummary Summary, int Subject, int From, int Sender, IReadOnlyList<int> Recipients, int MoreRecipients, IReadOnlyList<int> Folders, int MoreFolders, string? SpecialFolder, IReadOnlyList<int> Attachments, int MoreAttachments, int? Passage, ChunkLocation? PassageLocation, int? PassageAttachment)
+internal sealed record PendingMail(DataSourceMailbox Mailbox, MailSummary Summary, int Subject, int From, int Sender, IReadOnlyList<int> Recipients, int MoreRecipients, IReadOnlyList<int> Folders, int MoreFolders, string? SpecialFolder, IReadOnlyList<int> Attachments, int MoreAttachments, int? Passage, ChunkLocation? PassageLocation, int? PassageAttachment, MailTrustLevel? KnownLevel)
 {
     /// <summary>
     /// How much of the passage which matched best a result shows.
@@ -103,7 +104,8 @@ internal sealed record PendingMail(DataSourceMailbox Mailbox, MailSummary Summar
             Math.Max(0, summary.AttachmentNames.Count - MAX_LISTED_ATTACHMENTS),
             hit.Passage is null ? null : texts.Add(hit.Passage.Shorten(MAX_PASSAGE_CHARACTERS), mailbox),
             hit.PassageLocation,
-            passageAttachment);
+            passageAttachment,
+            hit.KnownLevel);
     }
 
     /// <summary>
@@ -148,6 +150,9 @@ internal sealed record PendingMail(DataSourceMailbox Mailbox, MailSummary Summar
 
         if (this.SpecialFolder is { } specialFolder)
             description[MailToolArguments.SPECIAL_FOLDER_ARGUMENT] = specialFolder;
+
+        if (this.KnownLevel is { } knownLevel)
+            description[MailToolResults.WARNING_LEVEL] = knownLevel.ToString();
 
         if (this.Summary.EncryptionKind is not MailEncryptionKind.NONE)
             description["encryption"] = MailToolResults.GetEncryptionName(this.Summary.EncryptionKind);

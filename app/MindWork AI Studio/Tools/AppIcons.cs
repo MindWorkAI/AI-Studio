@@ -842,6 +842,24 @@ public static class AppIcons
     /// <summary>Shows a mail from the user's mailboxes.</summary>
     public const string MAIL_SHOW = LucideIcons.MAIL_OPEN;
 
+    /// <summary>Checks a mail for warning signs of a fraud, as the AI task, the tool, and the button do.</summary>
+    public const string MAIL_TRUST = LucideIcons.MAIL_QUESTION_MARK;
+
+    /// <summary>Marks a mail which hardly shows any warning signs of a fraud.</summary>
+    public const string MAIL_TRUST_HARDLY_ANY_WARNING_SIGNS = LucideIcons.SHIELD;
+
+    /// <summary>Marks a mail which shows no warning signs of a fraud.</summary>
+    public const string MAIL_TRUST_NO_WARNING_SIGNS = LucideIcons.SHIELD_CHECK;
+
+    /// <summary>Marks a mail which is probably a fraud.</summary>
+    public const string MAIL_TRUST_PROBABLY_FRAUD = LucideIcons.SHIELD_X;
+
+    /// <summary>Marks a suspicious mail.</summary>
+    public const string MAIL_TRUST_SUSPICIOUS = LucideIcons.SHIELD_EXCLAMATION_POINT;
+
+    /// <summary>Marks a mail about which nobody can tell whether it is a fraud.</summary>
+    public const string MAIL_TRUST_UNCLEAR = LucideIcons.SHIELD_QUESTION_MARK;
+
     /// <summary>Lets you pick items by hand, such as the available data sources.</summary>
     public const string MANUAL_SELECTION = LucideIcons.MOUSE_POINTER_CLICK;
 

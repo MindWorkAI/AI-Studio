@@ -1,0 +1,12 @@
+@using AIStudio.Settings
+@inherits SettingsPanelBase
+
+<ExpansionPanel HeaderIcon="@AppIcons.MAIL_TRUST" HeaderText="@T("AI Task: Warning Signs of Mails")">
+    <MudJustifiedText Typo="Typo.body1" Class="mb-3">
+        @TA("This AI task checks a mail of your mailboxes for warning signs of a fraud, e.g., phishing. AI Studio first looks by itself at the sender, the links, and the attachments, and at what your mail server found out about the sender. Then a model reads the mail and rates it. AI Studio checks a mail only when you ask for it below an answer or in the mail itself, or when the AI of a chat does so. The rating may be wrong, so stay careful with unexpected mails.")
+    </MudJustifiedText>
+    <MudPaper Class="pa-3 mb-8 border-dashed border rounded-lg">
+        <ConfigurationMinConfidenceSelection RestrictToGlobalMinimumConfidence="@true" SelectedValue="@(() => this.SettingsManager.ConfigurationData.MailTrust.MinimumProviderConfidence)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.MailTrust.MinimumProviderConfidence = selectedValue)" IsLocked="() => ManagedConfiguration.TryGet(x => x.MailTrust, x => x.MinimumProviderConfidence, out var meta) && meta.IsLocked"/>
+        <ConfigurationProviderSelection Component="Components.AI_TASK_MAIL_TRUST" EmptySelectionText="@T("Use the model of the chat, otherwise the app default")" Data="@this.AvailableLLMProvidersFunc()" SelectedValue="@(() => this.SettingsManager.ConfigurationData.MailTrust.PreselectedProvider)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.MailTrust.PreselectedProvider = selectedValue)" HelpText="@(() => TA("Optionally choose a model for checking mails. When left empty, the model of the chat checks the mail, or else the app-wide default provider. Every one of them receives the mail, so it also has to reach the confidence level you set for the mailbox."))" IsLocked="() => ManagedConfiguration.TryGet(x => x.MailTrust, x => x.PreselectedProvider, out var meta) && meta.IsLocked"/>
+    </MudPaper>
+</ExpansionPanel>

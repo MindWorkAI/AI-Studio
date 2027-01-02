@@ -49,9 +49,10 @@ public abstract partial class IndexStoreClient
     /// Stores what the index keeps about a mail beyond its chunks, replacing what it kept before.
     /// </summary>
     /// <remarks>
-    /// Only ever after the last chunk of the mail: indexing a document deletes it first, and that
-    /// takes everything stored here along. When the mail was seen before, the earlier of both
-    /// first sightings stays. A UID names one mail only, so should the index still hold one of the
+    /// Only ever after the last chunk of the mail: a mail indexed for the first time gets its document
+    /// with its first chunk, and the rows stored here point at it. When the mail was seen before, its
+    /// row changes in place, which keeps the rating of the mail, and the earlier of both first
+    /// sightings stays. A UID names one mail only, so should the index still hold one of the
     /// given locations for another mail, that location moves over, and the other mail is orphaned
     /// when it lies nowhere else.
     /// </remarks>

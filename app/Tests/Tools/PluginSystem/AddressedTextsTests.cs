@@ -1,7 +1,4 @@
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
-
-using Lua;
 
 using SharedTools;
 
@@ -35,7 +32,7 @@ public sealed partial class AddressedTextsTests
     [Test]
     public void EveryTextWhichSaysYouUsesTA()
     {
-        var appDirectory = AppSourceDirectory();
+        var appDirectory = LanguageFiles.APP_SOURCE_DIRECTORY;
         var texts = 0;
         var formalOnly = new List<string>();
         foreach (var file in SourceFiles(appDirectory))
@@ -59,7 +56,7 @@ public sealed partial class AddressedTextsTests
     [Test]
     public async Task EveryTextWhichGermanTranslatesWithSieUsesTA()
     {
-        var collected = await ReadTextsAsync(Path.Combine(AppSourceDirectory(), "Assistants", "I18N", "allTexts.lua"));
+        var collected = await LanguageFiles.ReadCollectedTextsAsync();
         var german = await ReadGermanTextsAsync();
         var formalOnly = german
             .Where(entry => collected.ContainsKey(entry.Key) && !I18NAddressVariant.TryGetFormalKey(entry.Key, out _))
@@ -73,7 +70,7 @@ public sealed partial class AddressedTextsTests
     [Test]
     public async Task NoFormalGermanTextAddressesTheReaderInformally()
     {
-        var collected = await ReadTextsAsync(Path.Combine(AppSourceDirectory(), "Assistants", "I18N", "allTexts.lua"));
+        var collected = await LanguageFiles.ReadCollectedTextsAsync();
         var acknowledgments = AcknowledgmentTexts();
         var informal = (await ReadGermanTextsAsync())
             .Where(entry => !I18NAddressVariant.TryGetFormalKey(entry.Key, out _) && AddressesInformally(entry.Value))
@@ -98,7 +95,7 @@ public sealed partial class AddressedTextsTests
     [Test]
     public async Task EnglishOffersNoChoiceOfAddress()
     {
-        var english = await ReadTextsAsync(Path.Combine(AppSourceDirectory(), "Plugins", "languages", ENGLISH_PLUGIN_DIRECTORY, "plugin.lua"));
+        var english = await LanguageFiles.ReadPluginTextsAsync(ENGLISH_PLUGIN_DIRECTORY);
         var differing = english
             .Where(entry => I18NAddressVariant.TryGetFormalKey(entry.Key, out var formalKey) && english.TryGetValue(formalKey, out var formalText) && !string.Equals(formalText, entry.Value, StringComparison.Ordinal))
             .Select(entry => $"{entry.Key}: {entry.Value}")
@@ -181,7 +178,7 @@ public sealed partial class AddressedTextsTests
     private static HashSet<string> AcknowledgmentTexts()
     {
         var acknowledgments = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var file in SourceFiles(AppSourceDirectory()))
+        foreach (var file in SourceFiles(LanguageFiles.APP_SOURCE_DIRECTORY))
         {
             var content = File.ReadAllText(file);
             if (!content.Contains(ACKNOWLEDGMENT_CALL, StringComparison.Ordinal))
@@ -194,33 +191,7 @@ public sealed partial class AddressedTextsTests
         return acknowledgments;
     }
 
-    private static async Task<Dictionary<string, string>> ReadGermanTextsAsync() => await ReadTextsAsync(Path.Combine(AppSourceDirectory(), "Plugins", "languages", GERMAN_PLUGIN_DIRECTORY, "plugin.lua"));
-
-    /// <summary>
-    /// Reads the table UI_TEXT_CONTENT of a language file, by its keys.
-    /// </summary>
-    /// <remarks>
-    /// The language plugins load their icon with require, which this test needs not.
-    /// </remarks>
-    private static async Task<Dictionary<string, string>> ReadTextsAsync(string path)
-    {
-        var state = LuaState.Create();
-        await state.DoStringAsync($"function require(_) end\n{await File.ReadAllTextAsync(path)}");
-        if (!state.Environment["UI_TEXT_CONTENT"].TryRead<Lua.LuaTable>(out var table))
-            throw new InvalidOperationException($"The file '{path}' has no table UI_TEXT_CONTENT.");
-
-        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
-        var lastKey = LuaValue.Nil;
-        while (table.TryGetNext(lastKey, out var pair))
-        {
-            if (pair.Value.TryRead<string>(out var value))
-                texts[pair.Key.ToString()] = value;
-
-            lastKey = pair.Key;
-        }
-
-        return texts;
-    }
+    private static async Task<Dictionary<string, string>> ReadGermanTextsAsync() => await LanguageFiles.ReadPluginTextsAsync(GERMAN_PLUGIN_DIRECTORY);
 
     private static IEnumerable<string> SourceFiles(string appDirectory) => Directory.EnumerateFiles(appDirectory, "*.*", SearchOption.AllDirectories)
         .Where(path => path.EndsWith(".cs", StringComparison.Ordinal) || path.EndsWith(".razor", StringComparison.Ordinal))
@@ -234,6 +205,4 @@ public sealed partial class AddressedTextsTests
 
     [GeneratedRegex(@"\b([Dd]u|[Dd]ich|[Dd]ir|[Dd]ein|[Dd]eine|[Dd]einen|[Dd]einem|[Dd]einer|[Dd]eines)\b")]
     private static partial Regex GermanInformalRegex();
-
-    private static string AppSourceDirectory([CallerFilePath] string sourceFilePath = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(sourceFilePath)!, "..", "..", "..", "MindWork AI Studio"));
 }

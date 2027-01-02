@@ -233,6 +233,11 @@ public sealed class Data
     /// Gets the managed settings of the AI task which describes images.
     /// </summary>
     public DataImageDescription ImageDescription { get; set; } = new(x => x.ImageDescription);
+
+    /// <summary>
+    /// Gets the managed settings of the AI task which checks mails for warning signs.
+    /// </summary>
+    public DataMailTrust MailTrust { get; set; } = new(x => x.MailTrust);
     
     public DataAgenda Agenda { get; set; } = new(x => x.Agenda);
     

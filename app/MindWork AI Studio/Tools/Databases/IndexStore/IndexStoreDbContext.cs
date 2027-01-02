@@ -35,6 +35,8 @@ internal sealed class IndexStoreDbContext(DbContextOptions<IndexStoreDbContext> 
 
     public DbSet<GitRepositoryEntity> GitRepositories => this.Set<GitRepositoryEntity>();
 
+    public DbSet<MailTrustRatingEntity> MailTrustRatings => this.Set<MailTrustRatingEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var utcDateTimeOffsetConverter = new IndexStoreDateTimeOffsetConverter();
@@ -333,6 +335,27 @@ internal sealed class IndexStoreDbContext(DbContextOptions<IndexStoreDbContext> 
                 .HasOne<EmbeddingStateDataSourceEntity>()
                 .WithMany()
                 .HasForeignKey(repository => repository.DataSourceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MailTrustRatingEntity>(entity =>
+        {
+            entity.ToTable("mail_trust_ratings");
+            entity.HasKey(rating => rating.ParentFileId);
+
+            entity.Property(rating => rating.ParentFileId).HasColumnName("parent_file_id");
+            entity.Property(rating => rating.MailHash).HasColumnName("mail_hash").IsRequired();
+            entity.Property(rating => rating.RatingVersion).HasColumnName("rating_version");
+            entity.Property(rating => rating.Level).HasColumnName("level").IsRequired();
+            entity.Property(rating => rating.Reasons).HasColumnName("reasons").IsRequired();
+            entity.Property(rating => rating.ProviderName).HasColumnName("provider_name").IsRequired();
+            entity.Property(rating => rating.ModelName).HasColumnName("model_name").IsRequired();
+            entity.Property(rating => rating.RatedAtUtc).HasColumnName("rated_at_utc").HasConversion(utcDateTimeOffsetConverter).IsRequired();
+
+            entity
+                .HasOne<MailMessageEntity>()
+                .WithOne()
+                .HasForeignKey<MailTrustRatingEntity>(rating => rating.ParentFileId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

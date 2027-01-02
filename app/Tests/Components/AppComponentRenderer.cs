@@ -1,17 +1,22 @@
 using System.Net;
 using System.Text.RegularExpressions;
 
+using AIStudio.AIOperations;
+using AIStudio.AIOperations.MailTrust;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
 using AIStudio.Tools.Mail;
+using AIStudio.Tools.Mail.Trust;
 using AIStudio.Tools.Rust;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.MailboxChanges;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -32,11 +37,13 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     private readonly RustService rustService;
     private readonly ServiceProvider services;
     private readonly HtmlRenderer renderer;
+    private TestDataSourceDialog dialog = new();
 
     /// <param name="webImages">Loads the images of mails from the web, or null for the one of the app, which refuses the server of a test.</param>
     /// <param name="mailMarkings">Reads how mails are marked, or null for the one of the app, which finds no index in a test.</param>
     /// <param name="mailboxChanges">Changes mailboxes, or null for a test whose components show no such change.</param>
-    public AppComponentRenderer(MailWebImages? webImages = null, MailMarkingReader? mailMarkings = null, MailboxChangeService? mailboxChanges = null)
+    /// <param name="mailTrust">Checks mails for warning signs of a fraud, or null for the one of the app, which finds no index in a test.</param>
+    public AppComponentRenderer(MailWebImages? webImages = null, MailMarkingReader? mailMarkings = null, MailboxChangeService? mailboxChanges = null, MailTrustService? mailTrust = null)
     {
         this.rustService = new RustService(this.runtime);
         this.Settings = new SettingsManager(NullLogger<SettingsManager>.Instance, this.rustService);
@@ -52,12 +59,17 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton<AIGeneratedContentDisclosureService>()
             .AddSingleton<DatabaseClientProvider>()
             .AddSingleton(provider => mailMarkings ?? new MailMarkingReader(provider.GetRequiredService<DatabaseClientProvider>()))
+            .AddSingleton<PromptInjectionGuardService>()
+            .AddSingleton<AIOperationProviderResolver>()
+            .AddSingleton<IAIOperation<MailTrustRequest, MailTrustResult>, MailTrustOperation>()
+            .AddSingleton(provider => mailTrust ?? ActivatorUtilities.CreateInstance<MailTrustService>(provider))
             .AddSingleton(webImages ?? new MailWebImages(new HTMLParser(), NullLogger<MailWebImages>.Instance))
             .AddSingleton<IJSRuntime, NoBrowser>()
             .AddSingleton<NavigationManager, NoNavigation>()
             .AddSingleton<IComponentActivator>(this.recorder)
             .AddMudServices(configuration => configuration.PopoverOptions.CheckForPopoverProvider = false)
-            .AddMudMarkdownServices();
+            .AddMudMarkdownServices()
+            .AddSingleton(this.CreateDialogService());
 
         if (mailboxChanges is not null)
             serviceCollection.AddSingleton(mailboxChanges);
@@ -103,6 +115,25 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     });
 
     /// <summary>
+    /// Opens a dialog the way the user does. Without a browser, MudBlazor shows none by itself.
+    /// </summary>
+    /// <remarks>
+    /// Call it during RenderAsync. Components within the dialog follow those of the page, see Find.
+    /// </remarks>
+    /// <param name="openAsync">What the user does to open the dialog. It ends once the dialog is closed.</param>
+    /// <returns>The opened dialog.</returns>
+    public OpenedDialog OpenDialog(Func<Task> openAsync)
+    {
+        this.dialog = new();
+        var closed = openAsync();
+        var host = this.renderer.BeginRenderingComponent<DialogHost>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DialogHost.Dialog)] = this.dialog }));
+        var content = this.Find<MudDialog>()[^1];
+        return new(this.dialog, host, closed, () => this.RenderContentAsync(content.DialogContent, content.DialogActions));
+    }
+
+    private async Task<string> RenderContentAsync(params RenderFragment?[] parts) => (await this.renderer.RenderComponentAsync<Content>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(Content.Parts)] = parts }))).ToHtmlString();
+
+    /// <summary>
     /// Finds the components of a type which the component rendered last is made of, in the order they appeared.
     /// </summary>
     public IReadOnlyList<TComponent> Find<TComponent>() where TComponent : IComponent => this.recorder.Components.OfType<TComponent>().ToList();
@@ -126,6 +157,11 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
         this.runtime.Dispose();
     }
 
+    /// <remarks>
+    /// A component keeps its dialog service, while each dialog of a test is another one.
+    /// </remarks>
+    private IDialogService CreateDialogService() => TestDataSourceDialog.Create<IDialogService>((method, arguments) => method.Invoke(this.dialog.Service, arguments));
+
     [GeneratedRegex("<[^>]*>")]
     private static partial Regex Tags();
 
@@ -144,6 +180,45 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             var component = (IComponent)Activator.CreateInstance(componentType)!;
             this.Components.Add(component);
             return component;
+        }
+    }
+
+    /// <summary>
+    /// Shows parts of another component.
+    /// </summary>
+    private sealed class Content : ComponentBase
+    {
+        [Parameter]
+        public RenderFragment?[] Parts { get; set; } = [];
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            foreach (var part in this.Parts)
+                builder.AddContent(0, part);
+        }
+    }
+
+    /// <summary>
+    /// Shows the dialog which a component opened, with the parameters it gave it.
+    /// </summary>
+    private sealed class DialogHost : ComponentBase
+    {
+        [Parameter]
+        public TestDataSourceDialog Dialog { get; set; } = null!;
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<CascadingValue<IMudDialogInstance>>(0);
+            builder.AddComponentParameter(1, nameof(CascadingValue<IMudDialogInstance>.Value), this.Dialog.Instance);
+            builder.AddComponentParameter(2, nameof(CascadingValue<IMudDialogInstance>.ChildContent), (RenderFragment)(content =>
+            {
+                content.OpenComponent(0, this.Dialog.ComponentType!);
+                foreach (var (name, value) in this.Dialog.Parameters!)
+                    content.AddComponentParameter(1, name, value);
+
+                content.CloseComponent();
+            }));
+            builder.CloseComponent();
         }
     }
 

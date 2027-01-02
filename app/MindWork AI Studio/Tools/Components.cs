@@ -52,4 +52,6 @@ public enum Components
 
     // The agent team, whose runs work on their own in threads which nobody sees:
     AGENT_MODE,
+
+    AI_TASK_MAIL_TRUST,
 }

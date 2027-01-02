@@ -4,9 +4,10 @@ namespace AIStudio.Tools.Databases.IndexStore;
 /// What the index knows about one mail beyond its text, one row per mail and mailbox.
 /// </summary>
 /// <remarks>
-/// The mail itself is a row in embedded_files, whose primary key this row shares. Indexing a mail
-/// again deletes that row first, and the cascade takes this one with it. So this row is written
-/// after the last chunk of a mail, never before.
+/// The mail itself is a row in embedded_files, whose primary key this row shares. That row comes with
+/// the first chunk of a mail, so this one is written after the last chunk, never before. Indexing a
+/// mail again keeps both rows and changes them in place, so what points at this one stays, such as the
+/// rating of the mail. Once the mail leaves the index, the cascade takes everything with it.
 /// </remarks>
 internal sealed class MailMessageEntity
 {

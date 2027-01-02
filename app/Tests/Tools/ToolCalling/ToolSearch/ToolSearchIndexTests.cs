@@ -22,6 +22,7 @@ public sealed class ToolSearchIndexTests
         ["amortization_schedule"] = "Tilgungsplan",
         ["ask_about_attached_image"] = "Zu angehängtem Bild nachfragen",
         ["calculate"] = "Berechnen",
+        ["check_mail_trust"] = "E-Mails auf Warnzeichen prüfen",
         ["compute_symbolically"] = "Symbolisch berechnen",
         ["count_mails"] = "E-Mails zählen",
         ["create_document"] = "Dokument erstellen",
@@ -63,6 +64,7 @@ public sealed class ToolSearchIndexTests
     private static readonly Dictionary<string, string> GERMAN_DESCRIPTIONS = new(StringComparer.Ordinal)
     {
         ["amortization_schedule"] = "Ermöglicht der KI, den Tilgungsplan eines Kredits zu berechnen, etwa einer Baufinanzierung, mit jeder Rate, ihren Zinsen und der Restschuld, auch mit Sondertilgungen. Sie erhalten den Plan als Tabelle unter der Antwort und können ihn als Excel-Datei speichern. Alles wird direkt auf Ihrem Rechner berechnet und geprüft.",
+        ["check_mail_trust"] = "Ermöglicht der KI zu prüfen, ob eine E-Mail in Ihren Postfächern Warnzeichen für Betrug zeigt, etwa für Phishing. AI Studio untersucht den Absender, die Links und die Anhänge, und ein KI-Modell schätzt den Inhalt ein.",
         ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu berechnen, Gleichungen und Gleichungssysteme zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, geprüft, direkt auf Ihrem Rechner.",
         ["depreciation_schedule"] = "Ermöglicht der KI zu berechnen, wie ein Anlagegut an Wert verliert, etwa eine Maschine, ein Auto oder ein Gebäude: die lineare oder degressive Abschreibung (AfA) jedes Jahres und den Buchwert am Ende. Sie erhalten den Plan als Tabelle unter der Antwort und können ihn als Excel-Datei speichern. Alles wird direkt auf Ihrem Rechner berechnet und geprüft. Steuerliche Vorgaben werden nicht geprüft.",
         ["financial_mathematics"] = "Ermöglicht der KI, den Kapitalwert und den internen Zinsfuß einer Investition oder Finanzierung zu berechnen, auch für Zahlungen an beliebigen Tagen, den Zinssatz hinter gleich hohen Raten sowie den effektiven Jahreszins eines Kredits in der Europäischen Union (Effektivzins). Gibt es mehrere Zinssätze, erhält die KI alle. Alles wird direkt auf Ihrem Rechner berechnet und geprüft.",
@@ -99,6 +101,10 @@ public sealed class ToolSearchIndexTests
     [TestCase("current news on the internet", "web_search")]
     [TestCase("open a URL", "read_web_page")]
     [TestCase("how many unread emails", "count_mails")]
+    [TestCase("is this mail phishing", "check_mail_trust")]
+    [TestCase("check an email for fraud", "check_mail_trust")]
+    [TestCase("can I trust this sender", "check_mail_trust")]
+    [TestCase("suspicious mail", "check_mail_trust")]
     [TestCase("mark mails as read", "mark_mails")]
     [TestCase("flag an email", "mark_mails")]
     [TestCase("move mails into another folder", "move_mails")]
@@ -215,6 +221,9 @@ public sealed class ToolSearchIndexTests
     [TestCase("Websuche", "web_search")]
     [TestCase("E-Mails durchsuchen", "search_mails")]
     [TestCase("ungelesene Mails zählen", "count_mails")]
+    [TestCase("Phishing erkennen", "check_mail_trust")]
+    [TestCase("E-Mail prüfen", "check_mail_trust")]
+    [TestCase("ist diese Mail ein Betrug", "check_mail_trust")]
     [TestCase("E-Mails markieren", "mark_mails")]
     [TestCase("Mails verschieben", "move_mails")]
     [TestCase("Mails löschen", "delete_mails")]

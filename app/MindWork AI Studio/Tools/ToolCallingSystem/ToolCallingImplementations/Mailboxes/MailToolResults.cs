@@ -22,6 +22,11 @@ internal static class MailToolResults
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(MailToolResults).Namespace, nameof(MailToolResults));
 
+    /// <summary>
+    /// The key under which every mail tool names how strong the warning signs of a mail are.
+    /// </summary>
+    public const string WARNING_LEVEL = "warning_level";
+
     public const string NO_SUBJECT = "(no subject)";
     public const string UNKNOWN_SENDER = "(unknown sender)";
 

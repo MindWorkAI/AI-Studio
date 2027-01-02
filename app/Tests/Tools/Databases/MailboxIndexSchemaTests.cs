@@ -47,18 +47,17 @@ public sealed class MailboxIndexSchemaTests
     }
 
     [Test]
-    public async Task IndexingAMailAgainTakesItsMetadataAlong()
+    public async Task RemovingAMailTakesItsMetadataAlong()
     {
         await using var store = await TemporaryIndexStore.CreateAsync();
         await AddIndexedMailAsync(store);
 
-        // This is what indexing a document starts with:
         await store.Client.DeleteFileAsync(DATA_SOURCE_ID, MAIL_KEY, CancellationToken.None);
 
         Assert.That(
             await CountRowsAsync(store),
             Is.EqualTo(new RowCounts(Messages: 0, Addresses: 0, Parts: 0, Folders: 1, Locations: 0, SyncStates: 1, AuthStates: 1)),
-            "The metadata of the mail goes with its document, which is why it is written after the last chunk. The folder and the sync state belong to the mailbox and stay.");
+            "The metadata of the mail goes with its document. The folder and the sync state belong to the mailbox and stay.");
     }
 
     [Test]

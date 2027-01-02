@@ -80,10 +80,10 @@ public sealed class MailCallDescriptionTests
         var context = Context();
         var retrievalService = new MailboxRetrievalService(context.SettingsManager, null!, null!, NullLogger<MailboxRetrievalService>.Instance);
 
-        var search = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new SearchMailsTool(context.SettingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance), """{"query":"budget"}""", context);
+        var search = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new SearchMailsTool(context.SettingsManager, retrievalService, null!, null!, null!, NullLogger<SearchMailsTool>.Instance), """{"query":"budget"}""", context);
         var count = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new CountMailsTool(context.SettingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance), "{}", context);
         var folders = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new ListMailFoldersTool(context.SettingsManager, retrievalService, null!, null!, NullLogger<ListMailFoldersTool>.Instance), "{}", context);
-        var reading = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new ReadMailTool(context.SettingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance), $$"""{"mail_id":"{{MAIL_ID}}"}""", context);
+        var reading = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new ReadMailTool(context.SettingsManager, retrievalService, null!, null!, NullLogger<ReadMailTool>.Instance), $$"""{"mail_id":"{{MAIL_ID}}"}""", context);
 
         using (Assert.EnterMultipleScope())
         {

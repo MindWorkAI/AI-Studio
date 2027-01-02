@@ -24,5 +24,8 @@ media/**/*.icns filter=lfs diff=lfs merge=lfs -text
 **/wwwroot/mathjax/** -text
 **/wwwroot/echarts/** -text
 
+# The table of characters which look alike stays byte for byte as Unicode published it, together with its license.
+**/Tools/Mail/Trust/confusables*.txt -text
+
 # The texts which test the filter against prompt injection arrive the same everywhere, line breaks included.
 runtime/tests/fixtures/texts/** -text

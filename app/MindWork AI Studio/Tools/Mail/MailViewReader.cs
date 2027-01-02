@@ -81,9 +81,21 @@ public static class MailViewReader
             false);
     }
 
-    private static HeaderList ReadHeaders(MailRecord mail)
+    /// <summary>
+    /// Reads the header block of a mail as the index holds it.
+    /// </summary>
+    /// <param name="mail">The mail.</param>
+    /// <returns>The header block, empty when the index holds none or it cannot be read.</returns>
+    public static HeaderList ReadHeaders(MailRecord mail) => ReadHeaders(mail.Parts.FirstOrDefault(part => part.Kind is MailPartKind.HEADERS)?.Text);
+
+    /// <summary>
+    /// Reads a header block as the index holds it.
+    /// </summary>
+    /// <param name="headerBlock">The text of the header block, or null when the index holds none.</param>
+    /// <returns>The header block, empty when there is none or it cannot be read.</returns>
+    public static HeaderList ReadHeaders(string? headerBlock)
     {
-        if (mail.Parts.FirstOrDefault(part => part.Kind is MailPartKind.HEADERS)?.Text is not { Length: > 0 } headerBlock)
+        if (string.IsNullOrEmpty(headerBlock))
             return [];
 
         try

@@ -40,6 +40,7 @@ public static class AgentToolCatalog
 
         [ToolSelectionRules.SEARCH_MAILS_TOOL_ID] = READS,
         [ToolSelectionRules.READ_MAIL_TOOL_ID] = READS,
+        [ToolSelectionRules.CHECK_MAIL_TRUST_TOOL_ID] = READS,
         [ToolSelectionRules.COUNT_MAILS_TOOL_ID] = READS,
         [ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID] = READS,
         [ToolSelectionRules.MARK_MAILS_TOOL_ID] = READS | AgentToolRights.CHANGES_CONTENT,

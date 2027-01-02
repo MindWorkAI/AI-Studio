@@ -22,12 +22,13 @@ internal static class BusinessTeamTools
     ];
 
     /// <summary>
-    /// Finds and reads mails, and changes nothing.
+    /// Finds, reads, and checks mails, and changes nothing.
     /// </summary>
     public static readonly IReadOnlyList<string> READING_MAILS =
     [
         ToolSelectionRules.SEARCH_MAILS_TOOL_ID,
         ToolSelectionRules.READ_MAIL_TOOL_ID,
+        ToolSelectionRules.CHECK_MAIL_TRUST_TOOL_ID,
         ToolSelectionRules.COUNT_MAILS_TOOL_ID,
         ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID,
     ];

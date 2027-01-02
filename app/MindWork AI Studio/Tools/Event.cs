@@ -231,6 +231,11 @@ public enum Event
     /// </summary>
     RAG_AUTO_DATA_SOURCES_SELECTED,
     RAG_EMBEDDING_STATUS_CHANGED,
+
+    /// <summary>
+    /// Tells that a model rated the warning signs of a mail. Carries the SourceMailLocation of the mail.
+    /// </summary>
+    MAIL_TRUST_RATED,
     
     
     

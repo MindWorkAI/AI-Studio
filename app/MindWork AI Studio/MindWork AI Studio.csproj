@@ -94,6 +94,7 @@
         <EmbeddedResource Include="Assistants\PromptOptimizer\prompting_guideline.md" CopyToOutputDirectory="PreserveNewest" />
         <EmbeddedResource Include="Assistants\BeyondFactsLab\**\*.md;Assistants\BeyondFactsLab\**\*.json" CopyToOutputDirectory="PreserveNewest" />
         <EmbeddedResource Include="Assistants\Builder\AssistantBuilderLuaResponse.schema.json" CopyToOutputDirectory="PreserveNewest" />
+        <EmbeddedResource Include="Tools\Mail\Trust\confusables.txt;Tools\Mail\Trust\confusables-license.txt" CopyToOutputDirectory="PreserveNewest" />
         <EmbeddedResource Include="..\..\runtime\icons\128x128.png" LogicalName="AIStudio.Assistants.VisualBriefing.Runtime.mindwork-ai-studio-icon.png" />
     </ItemGroup>
 

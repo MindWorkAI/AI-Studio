@@ -59,7 +59,10 @@ internal sealed class TestDataSourceDialog
 
     public void Complete(DialogResult dialogResult) => this.result.TrySetResult(dialogResult);
 
-    private static T Create<T>(Func<MethodInfo, object?[]?, object?> invoke) where T : class
+    /// <summary>
+    /// Creates an implementation of an interface which hands every call over.
+    /// </summary>
+    public static T Create<T>(Func<MethodInfo, object?[]?, object?> invoke) where T : class
     {
         var proxy = DispatchProxy.Create<T, DialogCallProxy>();
         ((DialogCallProxy)(object)proxy).InvokeCall = invoke;

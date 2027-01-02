@@ -1,0 +1,15 @@
+@inherits MSGComponentBase
+
+@if (this.ShowsLabel)
+{
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@this.Icon" Color="@this.Color" OnClick="@this.OpenDialogAsync">
+        @(this.ShownLevel is null ? T("Check for warning signs") : this.Description)
+    </MudButton>
+}
+else
+{
+    @* On hover only, like the other actions of a source, see SourcesList. *@
+    <MudTooltip Text="@this.Description" Placement="Placement.Left" ShowOnFocus="@false">
+        <MudIconButton Icon="@this.Icon" Color="@this.Color" Size="Size.Small" Class="icon-button-compact" OnClick="@this.OpenDialogAsync"/>
+    </MudTooltip>
+}

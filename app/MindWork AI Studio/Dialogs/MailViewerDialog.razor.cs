@@ -22,16 +22,16 @@ public partial class MailViewerDialog : MSGComponentBase
     private IMudDialogInstance MudDialog { get; set; } = null!;
 
     /// <summary>
-    /// The id of the mailbox.
+    /// The mail.
     /// </summary>
     [Parameter]
-    public string MailboxId { get; set; } = string.Empty;
+    public SourceMailLocation Mail { get; set; }
 
     /// <summary>
-    /// The id of the mail.
+    /// Gives the ID of the provider of the chat, which checks the mail for warning signs unless the user picked another one for that. Null where there is no chat.
     /// </summary>
     [Parameter]
-    public string MailId { get; set; } = string.Empty;
+    public Func<string?>? ChatProviderIdFunc { get; set; }
 
     [Inject]
     private DatabaseClientProvider DatabaseClientProvider { get; init; } = null!;
@@ -63,7 +63,7 @@ public partial class MailViewerDialog : MSGComponentBase
     {
         var indexStore = await this.DatabaseClientProvider.GetIndexStoreAsync();
         this.isIndexUnavailable = !indexStore.IsAvailable;
-        this.loader = indexStore.IsAvailable ? new(this.DataSourceEmbeddingService, indexStore, this.MailboxId, this.MailId) : null;
+        this.loader = indexStore.IsAvailable ? new(this.DataSourceEmbeddingService, indexStore, this.Mail.MailboxId, this.Mail.MailId) : null;
     }
 
     private void ShowSubject(string subject) => this.title = subject.Length > 0 ? subject : TB("Mail without a subject");
@@ -74,14 +74,14 @@ public partial class MailViewerDialog : MSGComponentBase
     /// Shows a mail.
     /// </summary>
     /// <param name="dialogService">The dialog service.</param>
-    /// <param name="mailboxId">The id of the mailbox.</param>
-    /// <param name="mailId">The id of the mail.</param>
-    public static async Task OpenDialogAsync(IDialogService dialogService, string mailboxId, string mailId)
+    /// <param name="mail">The mail.</param>
+    /// <param name="chatProviderIdFunc">Gives the ID of the provider of the chat, see ChatProviderIdFunc, or null where there is no chat.</param>
+    public static async Task OpenDialogAsync(IDialogService dialogService, SourceMailLocation mail, Func<string?>? chatProviderIdFunc = null)
     {
         var dialogParameters = new DialogParameters<MailViewerDialog>
         {
-            { x => x.MailboxId, mailboxId },
-            { x => x.MailId, mailId },
+            { x => x.Mail, mail },
+            { x => x.ChatProviderIdFunc, chatProviderIdFunc },
         };
 
         var dialogReference = await dialogService.ShowAsync<MailViewerDialog>(TB("Mail"), dialogParameters, DialogOptions.FULLSCREEN);

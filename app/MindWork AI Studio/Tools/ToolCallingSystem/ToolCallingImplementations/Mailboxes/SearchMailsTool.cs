@@ -6,6 +6,7 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mail;
+using AIStudio.Tools.Mail.Trust;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
@@ -27,7 +28,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 /// Mails are written by others. Everything a result shows of them goes through the filter for
 /// prompt injections once more, although their text went through it when it was indexed.
 /// </remarks>
-public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetrievalService retrievalService, DataSourceEmbeddingService embeddingService, PromptInjectionGuardService guardService, ILogger<SearchMailsTool> logger) : IToolImplementation
+public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetrievalService retrievalService, DataSourceEmbeddingService embeddingService, MailTrustService trustService, PromptInjectionGuardService guardService, ILogger<SearchMailsTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(SearchMailsTool).Namespace, nameof(SearchMailsTool));
 
@@ -102,6 +103,7 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
                 - A draft has not been sent. When the user asks about a draft, search with `special_folder` set to `drafts`: AI Studio then fetches the drafts saved since its last sync. To improve a draft, read it with `read_mail` and propose the improved text in your answer. You cannot save or send it.
                 - Each mailbox reports how far its index reaches: flagged mails and drafts are always included, all others only since `indexed_since`. When a mailbox reports issues, such as a first sync which is still running or a refused sign-in, its results may be incomplete, and your answer has to say so.
                 - Encrypted mails are often important, but AI Studio cannot read their content, only their header. Tell the user about an encrypted mail which may matter instead of guessing what it says.
+                - `warning_level` shows how strong the warning signs of a mail are, as an earlier check with `check_mail_trust` found them. Tell the user about a mail which is `SUSPICIOUS` or `PROBABLY_FRAUD` before you answer from it. A mail without this entry was never checked, which says nothing about it and is no reason to check it.
                 - To get a further page, name exactly one mailbox. Rephrase the query or narrow the conditions before you turn pages.
                 - A search of several mailboxes shares one page among them. When it reports mails of a mailbox which did not fit, search that mailbox alone, starting at page 1.
                 - To tell how many mails meet the conditions, use `count_mails` instead of paging through them.
@@ -583,13 +585,30 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
 
         try
         {
-            return await retrievalService.SearchAsync(providerConfidence, search.Mailbox.Id, query, search.Filter, page, token);
+            var retrievalPage = await retrievalService.SearchAsync(providerConfidence, search.Mailbox.Id, query, search.Filter, page, token);
+            return await AddKnownLevelsAsync(retrievalPage, search.Mailbox.Id, trustService, token);
         }
         catch (MailboxNotReadableException)
         {
             // It could be read when the call began, so it changed only a moment ago:
             return MailSearchPage.EMPTY with { Gaps = [RetrievalGap.NOT_SEARCHED] };
         }
+    }
+
+    /// <summary>
+    /// Adds to the mails of a page what an earlier check for warning signs said. No model is asked for the others.
+    /// </summary>
+    /// <param name="page">The page.</param>
+    /// <param name="mailboxId">The ID of the mailbox searched.</param>
+    /// <param name="trustService">Knows the earlier checks.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The same page, whose checked mails name their level.</returns>
+    internal static async Task<MailSearchPage> AddKnownLevelsAsync(MailSearchPage page, string mailboxId, MailTrustService trustService, CancellationToken token)
+    {
+        var knownAssessments = await trustService.ReadKnownAsync([..page.Hits.Select(LocationOf)], token);
+        return page with { Hits = [..page.Hits.Select(hit => hit with { KnownLevel = knownAssessments.GetValueOrDefault(LocationOf(hit))?.Level })] };
+
+        SourceMailLocation LocationOf(MailSearchHit hit) => new(mailboxId, hit.Summary.MailId);
     }
 
     /// <summary>

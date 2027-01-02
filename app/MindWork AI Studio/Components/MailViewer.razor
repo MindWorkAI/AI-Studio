@@ -30,6 +30,13 @@
 
     @if (this.mail is not null)
     {
+        @if (this.Location is { } location)
+        {
+            <div class="flex-none mb-2">
+                <MailTrustInfo Mail="@location" Assessment="@this.assessment" ChatProviderIdFunc="@this.ChatProviderIdFunc" ShowsLabel="@true"/>
+            </div>
+        }
+
         <MailDetails Mail="@this.mail"/>
 
         @* Only the mail from its server names its images, and once it is there, no other one follows. *@

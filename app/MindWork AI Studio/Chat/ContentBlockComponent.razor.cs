@@ -823,6 +823,11 @@ public partial class ContentBlockComponent : MSGComponentBase
     }
     
     /// <summary>
+    /// The ID of the provider which the chat or assistant of this block uses right now, or null when there is none, or when the user must not learn it.
+    /// </summary>
+    private string? GetChatProviderId() => this.ExportSourceFunc?.Invoke().ProviderId;
+
+    /// <summary>
     /// Exports the entire message, ending with the notice that AI generated it when that is switched on.
     /// </summary>
     /// <param name="format">The format to write.</param>
